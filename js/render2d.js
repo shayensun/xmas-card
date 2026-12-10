@@ -58,7 +58,12 @@ export function loadStickers() {
     img.onload = () => {
       const cw = 520, k = cw / st.w, ch = st.h * k, b = Math.round(cw * BORDER);
       const sil = makeCanvas(cw, ch); const sc = sil.getContext('2d');
-      sc.drawImage(img, 0, 0, cw, ch); sc.globalCompositeOperation = 'source-in'; sc.fillStyle = '#fff'; sc.fillRect(0, 0, cw, ch);
+      sc.drawImage(img, 0, 0, cw, ch);
+      { // binary silhouette: soft glows don't get a white border
+        const id = sc.getImageData(0, 0, cw, ch), d = id.data;
+        for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] >= 150 ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
+        sc.putImageData(id, 0, 0);
+      }
       const white = makeCanvas(cw + 2 * b, ch + 2 * b); const wc = white.getContext('2d');
       for (const rad of [b, b * 0.66, b * 0.33]) for (let a = 0; a < 360; a += 12) {
         wc.drawImage(sil, b + Math.cos(a * Math.PI / 180) * rad, b + Math.sin(a * Math.PI / 180) * rad);
@@ -78,14 +83,14 @@ export function loadStickers() {
 export function getSticker(id) { return stickerCache[id]; }
 
 // ---------- 字体 ----------
-export function fontCSS(key) { return (FONTS[key] || FONTS.kuaile).css; }
+export function fontCSS(key) { return (FONTS[key] || FONTS.round).css; }
 export async function ensureFonts(card) {
   if (!document.fonts || !document.fonts.load) return;
   const jobs = [];
   const add = (f, text) => { const fam = fontCSS(f); jobs.push(document.fonts.load(`48px ${fam}`, text || 'A').catch(() => { })); };
   for (const p in card.pages) for (const it of card.pages[p]) if (it.k === 'tx') add(it.f, it.tx);
   add('hand', 'To:From' + (card.env.to || '') + (card.env.from || ''));
-  add('kuaile', card.env.ch || '爱');
+  add('round', (card.env.ch || 'M') + 'NORTHPOLE2026');
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 2500))]);
 }
 
@@ -291,6 +296,47 @@ export function inkFor(tpl, palKey, page) {
   return pal.ink;
 }
 
+// ---------- Card shapes ----------
+// Outline of a page in pixel space. The hinge (fold) edge stays straight.
+// hingeTop=false: hinge at the bottom (inside·top page); true: hinge at the top (cover, base).
+const shapeCache = new Map();
+export function shapeOutline(shape, hingeTop, w = W, h = H) {
+  const key = shape + hingeTop + w + 'x' + h;
+  if (shapeCache.has(key)) return shapeCache.get(key);
+  let pts = [];
+  const arc = (cx, cy, rx, ry, a0, a1, n = 18) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } };
+  if (shape === 'round') {
+    const r = w * 0.075;
+    arc(r, r, r, r, Math.PI, Math.PI * 1.5); arc(w - r, r, r, r, Math.PI * 1.5, Math.PI * 2);
+    pts.push([w, h], [0, h]);
+  } else if (shape === 'arch') {
+    const top = h * 0.34;
+    pts.push([0, h], [0, top]);
+    arc(w / 2, top, w / 2, top, Math.PI, Math.PI * 2, 48);
+    pts.push([w, h]);
+  } else if (shape === 'scallop') {
+    const amp = w * 0.022, d = amp;
+    const edge = (P, Q, n, nx, ny) => {
+      for (let b = 0; b < n; b++) for (let i = 0; i <= 8; i++) {
+        const t = (b + i / 8) / n, s = Math.sin(Math.PI * i / 8);
+        pts.push([P[0] + (Q[0] - P[0]) * t + nx * amp * s, P[1] + (Q[1] - P[1]) * t + ny * amp * s]);
+      }
+    };
+    edge([d, h], [d, d], 9, -1, 0);
+    edge([d, d], [w - d, d], 12, 0, -1);
+    edge([w - d, d], [w - d, h], 9, 1, 0);
+  } else {
+    pts.push([0, 0], [w, 0], [w, h], [0, h]);
+  }
+  if (hingeTop) pts = pts.map(([x, y]) => [x, h - y]).reverse();
+  shapeCache.set(key, pts);
+  return pts;
+}
+export function shapePath(ctx, shape, hingeTop, w, h) {
+  const pts = shapeOutline(shape, hingeTop, w, h);
+  ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.closePath();
+}
+
 // ---------- 元素 ----------
 const measureCtx = makeCanvas(4, 4).getContext('2d');
 export function textFont(it, h = H) { return `${Math.round(it.s * h)}px ${fontCSS(it.f)}`; }
@@ -337,26 +383,32 @@ export function drawItem(ctx, it, opts = {}) {
   ctx.restore();
 }
 
-// 绘制整页。page: cover | back | floor
+// Draw a whole page. page: cover | back | floor
 export function renderPage(ctx, card, page, opts = {}) {
   const w = ctx.canvas.width, h = ctx.canvas.height;
   ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  shapePath(ctx, card.shape || 'rect', page !== 'back', w, h); ctx.clip();
   ctx.drawImage(getBackground(card.tpl, card.pal, page), 0, 0, w, h);
   for (const it of card.pages[page]) {
     if (page === 'floor' && it.pop && it.k === 'st') {
-      if (opts.forTexture) continue; // 立体元素不印在底座上
+      if (opts.forTexture) continue; // pop-ups stand up in 3D instead of being printed
       drawItem(ctx, it, { w, h, popPreview: true });
     } else drawItem(ctx, it, { w, h });
   }
+  ctx.restore();
 }
 
-// 卡片外侧背面
+// Outside back of the card (under the base)
 export function renderCardBack(ctx, card) {
   const pal = PALETTES[card.pal]; const w = ctx.canvas.width, h = ctx.canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save(); shapePath(ctx, card.shape || 'rect', false, w, h); ctx.clip();
   ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, w, h); paperGrain(ctx, w, h, rng(5), 1200);
   ctx.fillStyle = hexA(pal.main, 0.8); starPath2D(ctx, w / 2, h * 0.8, 26, 11); ctx.fill();
-  ctx.font = `30px ${fontCSS('kuaile')}`; ctx.textAlign = 'center'; ctx.fillStyle = hexA(pal.ink, 0.55);
-  ctx.fillText('Merry Christmas · 圣诞贺卡工坊', w / 2, h * 0.88);
+  ctx.font = `30px ${fontCSS('round')}`; ctx.textAlign = 'center'; ctx.fillStyle = hexA(pal.ink, 0.55);
+  ctx.fillText('Merry Christmas · Holiday Card Workshop', w / 2, h * 0.88);
+  ctx.restore();
 }
 
 // ---------- 信封 ----------
@@ -483,8 +535,8 @@ export function renderSeal(colorCanvas, bumpCanvas, card) {
         ctx.quadraticCurveTo(cx + 50 * k, cy - 90 * k, cx + 50 * k, cy - 10 * k); ctx.quadraticCurveTo(cx + 50 * k, cy + 40 * k, cx + 70 * k, cy + 60 * k); ctx.closePath(); ctx.fill();
         ctx.beginPath(); ctx.arc(cx, cy + 78 * k, 20 * k, 0, 7); ctx.fill(); break;
       default:
-        ctx.font = `${Math.round(190 * k)}px ${fontCSS('kuaile')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(card.env.ch || '爱', cx, cy + 10 * k);
+        ctx.font = `600 ${Math.round(180 * k)}px ${fontCSS('round')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(card.env.ch || 'M', cx, cy + 10 * k);
     }
     ctx.restore();
   };

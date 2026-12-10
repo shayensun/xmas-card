@@ -1,4 +1,4 @@
-// 入口：链接里带 #c= 时进入观看模式，否则进入编辑器
+// Entry: links with #c= open the viewer, otherwise the card maker
 import { decodeCard } from './data.js';
 
 async function boot() {
@@ -13,7 +13,7 @@ async function boot() {
       return;
     } catch (err) {
       console.error(err);
-      app.innerHTML = `<div class="boot"><div class="boot-tree">🥲</div><p>这张贺卡的链接好像不完整，<br>请让寄件人重新复制一次链接。</p><p><a href="./">去做一张新的贺卡</a></p></div>`;
+      app.innerHTML = `<div class="boot"><div class="boot-tree">🥲</div><p>This card link looks incomplete.<br>Ask the sender to copy the link again.</p><p><a href="./">Make a new card</a></p></div>`;
       return;
     }
   }

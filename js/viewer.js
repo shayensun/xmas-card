@@ -1,22 +1,60 @@
-// 观看模式：收件人打开链接看到的页面（编辑器的“预览”也用它）
+// Viewer: what the recipient sees when they open the link.
 import { CardScene, SEQ_END } from './scene3d.js';
 import { loadStickers, ensureFonts } from './render2d.js';
 import { musicBox } from './music.js';
 
-export async function mountViewer(card, { embedded = false, onClose } = {}) {
+// Shared pointer handling for a viewer-mode scene:
+// tap = open the envelope; drag a charm down = pull it; drag elsewhere = turn the card.
+export function bindSceneInput(scene, el, { onStart } = {}) {
+  let down = null;
+  const onDown = e => {
+    const ci = scene.pickCharm(e.clientX, e.clientY);
+    down = { x: e.clientX, y: e.clientY, moved: false, charm: ci };
+    if (ci >= 0) scene.pullStart(ci);
+    el.setPointerCapture?.(e.pointerId);
+  };
+  const onMove = e => {
+    if (!down) {
+      el.style.cursor = scene.pickCharm(e.clientX, e.clientY) >= 0 ? 'grab' : (scene.seqStart == null ? 'pointer' : 'default');
+      return;
+    }
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.hypot(dx, dy) > 5) down.moved = true;
+    if (down.charm >= 0) scene.pullMove(down.charm, dy);
+    else if (scene.isOpened && down.moved) { scene.dragging = true; scene.dragBy(e.movementX || 0); }
+  };
+  const onUp = () => {
+    if (!down) return;
+    if (down.charm >= 0) scene.pullEnd(down.charm, !down.moved);
+    else if (!down.moved && scene.seqStart == null) onStart && onStart();
+    down = null; scene.dragging = false;
+  };
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', () => { if (down && down.charm >= 0) scene.pullEnd(down.charm); down = null; scene.dragging = false; });
+}
+
+// Charm → effect: music needs the music box, everything else lives in the scene
+export function charmHandler() {
+  return (id, on) => {
+    musicBox.ding(id === 'music' ? 1 : 1.12);
+    if (id === 'music') { if (on) musicBox.play('jingle'); else musicBox.stop(); }
+  };
+}
+
+export async function mountViewer(card) {
   const root = document.createElement('div');
   root.className = 'viewer';
   root.innerHTML = `
     <div class="gl"><canvas></canvas></div>
-    <div class="title-top">${card.env.to ? `给 ${escapeHTML(card.env.to)} 的圣诞贺卡` : '有一封圣诞贺卡寄给你'}</div>
-    <div class="hint">轻点封蜡，拆开信封 ✉</div>
+    <div class="title-top">${card.env.to ? `A Christmas card for ${escapeHTML(card.env.to)}` : 'A Christmas card for you'}</div>
+    <div class="hint">Tap the wax seal to open ✉</div>
     <div class="bar" style="opacity:0;pointer-events:none">
-      <button class="btn" data-act="replay">↺ 再看一次</button>
-      <button class="btn" data-act="mute">🔊 音乐</button>
-      ${embedded ? '' : '<a class="btn primary" data-act="make" href="./">✏️ 我也做一张</a>'}
+      <button class="btn" data-act="replay">↺ Replay</button>
+      <a class="btn primary" href="./">✏️ Make your own</a>
     </div>
-    ${embedded ? '<button class="btn close" data-act="close">✕ 关闭预览</button>' : ''}
-    <div class="loading"><div>✉️</div>正在把贺卡装进信封…</div>`;
+    <div class="loading"><div>✉️</div>Sealing your card…</div>`;
   document.body.appendChild(root);
   const $ = s => root.querySelector(s);
 
@@ -24,48 +62,38 @@ export async function mountViewer(card, { embedded = false, onClose } = {}) {
   await ensureFonts(card);
   const scene = new CardScene($('canvas'), { mode: 'viewer' });
   await scene.setCard(card);
+  scene.onCharm = charmHandler();
+  window.__viewerScene = scene; // handy for debugging
   setTimeout(() => { $('.loading').style.opacity = 0; setTimeout(() => $('.loading').remove(), 500); }, 250);
 
-  let muted = false, barShown = false;
   const hint = $('.hint'), bar = $('.bar'), title = $('.title-top');
+  let pulled = false;
   const start = () => {
     if (scene.seqStart != null) return;
+    musicBox.ensure();
     scene.play();
-    if (card.music !== 'none') musicBox.play(card.music);
     hint.style.opacity = 0; title.style.opacity = 0;
   };
-  const timer = setInterval(() => {
-    if (!barShown && scene.seqTime > SEQ_END - 0.4) { barShown = true; bar.style.opacity = 1; bar.style.pointerEvents = 'auto'; }
+  const prev = scene.onCharm;
+  scene.onCharm = (id, on) => { prev(id, on); if (!pulled) { pulled = true; title.style.opacity = 0; } };
+  let shown = false;
+  setInterval(() => {
+    if (!shown && scene.seqTime > SEQ_END - 0.2) {
+      shown = true; bar.style.opacity = 1; bar.style.pointerEvents = 'auto';
+      if (!pulled) { title.textContent = 'Pull the charms under the card ✨'; title.style.opacity = 1; }
+    }
   }, 200);
-
-  // 点击开信 / 拖动旋转
-  const gl = $('.gl');
-  let down = null;
-  gl.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; gl.setPointerCapture(e.pointerId); });
-  gl.addEventListener('pointermove', e => {
-    if (!down) return;
-    const dx = e.clientX - down.x; if (Math.abs(dx) > 4) down.moved = true;
-    if (scene.isOpened && down.moved) { scene.dragging = true; scene.dragBy(e.movementX || 0); }
-  });
-  const up = () => { if (down && !down.moved) start(); down = null; scene.dragging = false; };
-  gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', () => { down = null; scene.dragging = false; });
-  const onKey = e => { if (e.key === 'Enter' || e.key === ' ') start(); if (e.key === 'Escape' && embedded) close(); };
-  window.addEventListener('keydown', onKey);
+  bindSceneInput(scene, $('.gl'), { onStart: start });
+  window.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') start(); });
 
   root.addEventListener('click', e => {
-    const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'replay') {
-      scene.resetSeq(); barShown = false; bar.style.opacity = 0; bar.style.pointerEvents = 'none';
-      musicBox.stop(); setTimeout(start, 700);
-    } else if (act === 'mute') {
-      muted = !muted; musicBox.setMuted(muted); e.target.closest('button').textContent = muted ? '🔇 静音' : '🔊 音乐';
-    } else if (act === 'close') close();
+    if (e.target.closest('[data-act=replay]')) {
+      scene.resetSeq(); musicBox.stop(); shown = false; pulled = false;
+      bar.style.opacity = 0; bar.style.pointerEvents = 'none';
+      hint.style.opacity = 1; title.style.opacity = 0;
+    }
   });
-  function close() {
-    clearInterval(timer); musicBox.stop(); musicBox.setMuted(false); window.removeEventListener('keydown', onKey);
-    scene.dispose(); root.remove(); onClose && onClose();
-  }
-  return { close, scene };
+  return { scene };
 }
 
-function escapeHTML(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+export function escapeHTML(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

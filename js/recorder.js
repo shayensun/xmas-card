@@ -1,6 +1,7 @@
-// 录制视频：把开信动画 + 音乐盒音乐录成一个视频文件（全部在浏览器里完成）
+// Video export: records the opening animation, then pulls every charm (music, lights, snow, sparkle).
 import { CardScene, SEQ_END } from './scene3d.js';
 import { musicBox } from './music.js';
+import { charmHandler } from './viewer.js';
 
 export function recordingSupported() {
   return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
@@ -16,28 +17,30 @@ export async function recordCard(card, { width, height, container, onProgress, s
   const scene = new CardScene(canvas, { mode: 'viewer', fixedSize: [width, height], pixelRatio: 1, maxDt: 0.25 });
   canvas.style.width = '100%'; canvas.style.height = '100%';
   await scene.setCard(card);
+  scene.onCharm = charmHandler();
 
   const tracks = [...canvas.captureStream(30).getVideoTracks()];
-  if (card.music !== 'none') {
-    const audio = musicBox.streamDestination();
-    if (audio) tracks.push(...audio.getAudioTracks());
-  }
+  const audio = musicBox.streamDestination();
+  if (audio) tracks.push(...audio.getAudioTracks());
   const mime = pickMime();
   const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : undefined);
   const chunks = [];
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise(r => { rec.onstop = r; });
 
-  const lead = 1.3, tail = 4.2, total = lead + SEQ_END + tail;
-  await new Promise(r => setTimeout(r, 300)); // 等第一帧渲染
+  const lead = 1.2, tail = 6.5, total = lead + SEQ_END + tail;
+  // charm pulls, in seconds after the envelope starts opening
+  const pulls = [[SEQ_END + 0.2, 0], [SEQ_END + 1.0, 1], [SEQ_END + 1.8, 2], [SEQ_END + 2.6, 3]];
+  await new Promise(r => setTimeout(r, 300));
   rec.start(250);
-  // 以场景自身的时钟为准（设备较慢时动画不会被截断）
+  // follow the scene's own clock so slow devices don't cut the animation short
   const s0 = scene.time;
-  let started = false, cancelled = false;
+  let started = false, cancelled = false, next = 0;
   await new Promise(resolve => {
     const iv = setInterval(() => {
       const el = scene.time - s0;
-      if (!started && el >= lead) { started = true; scene.play(); if (card.music !== 'none') musicBox.play(card.music); }
+      if (!started && el >= lead) { started = true; scene.play(); }
+      if (started && next < pulls.length && scene.seqTime >= pulls[next][0]) { scene.autoPull(pulls[next][1]); next++; }
       onProgress && onProgress(Math.min(1, el / total));
       if (signal && signal.aborted) cancelled = true;
       if (el >= total || cancelled) { clearInterval(iv); resolve(); }

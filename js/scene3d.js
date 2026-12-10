@@ -1,16 +1,18 @@
-// 3D 场景：封蜡信封、立体弹出贺卡、飘雪、灯串、闪光，以及整套开信动画
+// 3D scene: wax-sealed envelope, pop-up card in different shapes, 3D light strands,
+// pull-cord charms (music / lights / snow / sparkle), and the whole opening animation.
 import * as THREE from '../vendor/three.module.js';
-import { PAGE_W, PAGE_H, PALETTES } from './data.js';
+import { PAGE_W, PAGE_H, PALETTES, SEAL_COLORS, ENV_COLORS } from './data.js';
+import { CHARMS } from './stickers.js';
 import {
   makeCanvas, renderPage, renderCardBack, renderEnvFront, renderEnvLining, renderEnvFlap, renderSeal,
-  renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, starPath2D,
+  renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, starPath2D, shapeOutline, fontCSS,
 } from './render2d.js';
 
-const CW = 1.6, CD = 1.2, T = 0.012;           // 卡片宽、深（高）、厚
+const CW = 1.6, CD = 1.2, T = 0.012;           // card width, depth (height), thickness
 const E_W = 1.84, E_H = 1.39, FH = E_H * FLAP_RATIO;
 const ENV_Y = 0.74;
-export const OPEN = 1.72;                        // 打开角度（约 98°）
-export const SEQ_END = 6.9;                      // 开信动画总时长（秒）
+export const OPEN = 1.72;                        // open angle (~98°)
+export const SEQ_END = 6.9;                      // length of the opening sequence (s)
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const seg = (s, a, b) => clamp01((s - a) / (b - a));
@@ -26,61 +28,70 @@ function canvasTex(canvas, renderer) {
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-function glowTexture() {
-  const c = makeCanvas(128, 128), x = c.getContext('2d');
+function simpleTex(draw, w = 128, h = 128) {
+  const c = makeCanvas(w, h); draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const glowTexture = () => simpleTex((x) => {
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function flakeTexture() {
-  const c = makeCanvas(64, 64), x = c.getContext('2d');
+});
+const flakeTexture = () => simpleTex((x) => {
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 30);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function sparkTexture() {
-  const c = makeCanvas(128, 128), x = c.getContext('2d');
+}, 64, 64);
+const sparkTexture = () => simpleTex((x) => {
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 40);
   g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(1, 'rgba(255,220,140,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   x.fillStyle = 'rgba(255,248,214,1)'; starPath2D(x, 64, 64, 60, 9, 4, 0); x.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-// 不规则的封蜡外形，并沿中线裂成两半
+});
+
+// Irregular wax seal, split down the middle into two halves
 function sealShapes(r) {
   const N = 48, pts = [];
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
     const rad = r * (1 + 0.055 * Math.sin(a * 5 + 0.7) + 0.035 * Math.sin(a * 9 + 2.1) + 0.02 * Math.sin(a * 13));
-    pts.push([Math.cos(a) * rad, Math.sin(a) * rad, a]);
+    pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
   }
-  const crack = [];
-  const M = 7;
-  for (let i = 0; i <= M; i++) {
-    const y = lerp(r * 1.1, -r * 1.1, i / M);
-    crack.push([i === 0 || i === M ? 0 : (i % 2 ? 1 : -1) * r * 0.12, y]);
+  const M = 7, crack = [];
+  for (let i = 0; i <= M; i++) crack.push([i === 0 || i === M ? 0 : (i % 2 ? 1 : -1) * r * 0.12, lerp(r * 1.1, -r * 1.1, i / M)]);
+  const rArc = pts.filter(p => p[0] >= 0).sort((p, q) => -Math.atan2(p[1], p[0]) + Math.atan2(q[1], q[0]));
+  const ang = p => { let a = Math.atan2(p[1], p[0]); if (a < 0) a += Math.PI * 2; return a; };
+  const lArc = pts.filter(p => p[0] < 0).sort((p, q) => ang(p) - ang(q));
+  const mk = arc => {
+    const s = new THREE.Shape(); s.moveTo(crack[0][0], crack[0][1]);
+    for (const p of arc) s.lineTo(p[0], p[1]);
+    for (let i = M; i >= 0; i--) s.lineTo(crack[i][0], crack[i][1]);
+    return s;
+  };
+  return [mk(lArc), mk(rArc)];
+}
+
+// Charm texture: sticker art + a little kraft tag with the label
+function charmCanvas(stId, label) {
+  const c = makeCanvas(256, 360), x = c.getContext('2d'), sc = getSticker(stId);
+  if (sc) {
+    const k = Math.min(236 / sc.cut.width, 236 / sc.cut.height);
+    const w = sc.cut.width * k, h = sc.cut.height * k;
+    x.drawImage(sc.cut, (256 - w) / 2, 10 + (236 - h) / 2, w, h);
   }
-  const right = new THREE.Shape(), left = new THREE.Shape();
-  // 右半：从顶部沿外缘顺时针到底部，再沿裂缝回到顶部
-  const R = pts.filter(p => Math.cos(p[2]) >= -0.0001 || false).filter(p => p[0] >= 0);
-  const L = pts.filter(p => p[0] < 0);
-  const sortA = (arr, f) => arr.slice().sort((p, q) => f(p) - f(q));
-  const rArc = sortA(R, p => -Math.atan2(p[1], p[0]) );
-  const lArc = sortA(L, p => { let a = Math.atan2(p[1], p[0]); if (a < 0) a += Math.PI * 2; return a; });
-  right.moveTo(crack[0][0], crack[0][1]);
-  for (const p of rArc) right.lineTo(p[0], p[1]);
-  for (let i = M; i >= 0; i--) right.lineTo(crack[i][0], crack[i][1]);
-  left.moveTo(crack[0][0], crack[0][1]);
-  for (const p of lArc) left.lineTo(p[0], p[1]);
-  for (let i = M; i >= 0; i--) left.lineTo(crack[i][0], crack[i][1]);
-  return [left, right];
+  x.save(); x.translate(128, 300); x.rotate(-0.06);
+  x.fillStyle = '#f3dcb4'; x.strokeStyle = '#4a2c22'; x.lineWidth = 5;
+  x.beginPath(); x.moveTo(-74, -26); x.lineTo(60, -26); x.lineTo(82, 0); x.lineTo(60, 26); x.lineTo(-74, 26); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#4a2c22'; x.beginPath(); x.arc(62, 0, 6, 0, 7); x.fill();
+  x.font = `600 34px ${fontCSS('round')}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, -8, 2);
+  x.restore();
+  return c;
 }
 
 export class CardScene {
   constructor(canvas, opts = {}) {
-    this.mode = opts.mode || 'viewer';
+    this.mode = opts.mode || 'viewer';          // 'viewer' | 'preview'
+    this.demoEnvelope = !!opts.demoEnvelope;    // step 1: only the envelope part loops
     this.canvas = canvas;
     this.fixedSize = opts.fixedSize || null;
     this.maxDt = opts.maxDt || 0.05;
@@ -92,19 +103,18 @@ export class CardScene {
 
     const sc = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
-
     sc.add(new THREE.HemisphereLight(0xfff3e4, 0x9a7a6a, 1.55));
-    const key = this.key = new THREE.DirectionalLight(0xfff1de, 1.55);
+    const key = new THREE.DirectionalLight(0xfff1de, 1.55);
     key.position.set(-1.3, 3.2, 2.6); key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: 0.5, far: 10 });
-    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015; key.shadow.radius = 5;
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015; key.shadow.radius = 4;
     sc.add(key);
     const fill = new THREE.DirectionalLight(0xffd9b8, 0.35); fill.position.set(2, 1.2, 2); sc.add(fill);
     const front = new THREE.DirectionalLight(0xfff4e8, 0.6); front.position.set(0, 1.2, 4); sc.add(front);
 
-    const ground = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.32, color: 0x2a1408 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; sc.add(ground);
+    const ground = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.32, color: 0x2a1408, depthWrite: false }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; ground.renderOrder = -1; sc.add(ground);
 
     this.textures = {};
     this.canvases = {
@@ -117,47 +127,57 @@ export class CardScene {
     this.textures.sealBump.colorSpace = THREE.NoColorSpace;
     sc.background = this.textures.bg;
 
+    // effect state (pulled on/off by charms)
+    this.fx = { music: false, lights: false, snow: false, sparkle: false };
+    this.fxK = { lights: 0, snow: 0, sparkle: 0 };
+    if (opts.fx) Object.assign(this.fx, opts.fx);
+
     this.buildCard();
     if (this.mode === 'viewer') this.buildEnvelope();
     this.buildLights();
+    this.buildCharms();
     this.buildSnow();
     this.buildSparkles();
 
-    // 状态
-    this.seqStart = null;   // 开信动画开始时刻
-    this.userYaw = 0; this.yawVel = 0; this.dragging = false;
+    this.seqStart = null;
+    this.userYaw = 0; this.dragging = false;
     this.preview = { open: 1, upright: 0, openTarget: 1, uprightTarget: 0 };
     this.theta = this.mode === 'preview' ? OPEN : 0;
     this.time = 0; this.last = performance.now();
-    this.running = true;
+    this.raycaster = new THREE.Raycaster();
     this.resize();
     if (!this.fixedSize && typeof ResizeObserver !== 'undefined') {
       this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas.parentElement || canvas);
     }
+    this.running = false; this.resume();
+  }
+
+  pause() { this.running = false; cancelAnimationFrame(this.raf); }
+  resume() {
+    if (this.running) return;
+    this.running = true; this.last = performance.now();
     const loop = () => { if (!this.running) return; this.raf = requestAnimationFrame(loop); this.tick(); };
     loop();
   }
 
-  // ---------- 构建 ----------
+  // ---------- build ----------
   buildCard() {
     const tx = this.textures;
-    const paper = this.paperMat = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.95 });
-    const pageMat = map => new THREE.MeshStandardMaterial({ map, roughness: 0.88, metalness: 0 });
+    this.paperMat = new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.95 });
+    const pageMat = map => new THREE.MeshStandardMaterial({ map, roughness: 0.88, metalness: 0, alphaTest: 0.5 });
     const card = this.card = new THREE.Group(); this.scene.add(card);
 
-    // 底座（内页·下）
-    const base = new THREE.Mesh(new THREE.BoxGeometry(CW, T, CD), paper);
-    base.position.y = -T / 2; base.castShadow = true; base.receiveShadow = true; card.add(base);
+    this.baseMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.paperMat);
+    this.baseMesh.castShadow = true; this.baseMesh.receiveShadow = true; card.add(this.baseMesh);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.floor));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.0008; floor.receiveShadow = true; card.add(floor);
     const under = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.cardBack));
     under.rotation.x = Math.PI / 2; under.position.y = -T - 0.0008; card.add(under);
 
-    // 上翻页（内页·上 + 封面）
     const flap = this.flap = new THREE.Group();
     flap.position.set(0, 0.003, -CD / 2); card.add(flap);
-    const fbox = new THREE.Mesh(new THREE.BoxGeometry(CW, CD, T), paper);
-    fbox.position.set(0, CD / 2, -T / 2 - 0.0004); fbox.castShadow = true; fbox.receiveShadow = true; flap.add(fbox);
+    this.flapMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.paperMat);
+    this.flapMesh.castShadow = true; this.flapMesh.receiveShadow = true; flap.add(this.flapMesh);
     const inside = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.back));
     inside.position.set(0, CD / 2, 0.0005); inside.receiveShadow = true; flap.add(inside);
     const cover = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.cover));
@@ -165,6 +185,28 @@ export class CardScene {
 
     this.pops = new THREE.Group(); card.add(this.pops);
     this.popTex = {};
+    this.setShape('rect');
+  }
+
+  setShape(shape) {
+    if (this.shape === shape) return;
+    this.shape = shape;
+    const toShape = (pts, map) => { const s = new THREE.Shape(); pts.forEach((p, i) => { const [x, y] = map(p); i ? s.lineTo(x, y) : s.moveTo(x, y); }); return s; };
+    const back = shapeOutline(shape, false), base = shapeOutline(shape, true);
+    const fg = new THREE.ExtrudeGeometry(toShape(back, ([x, y]) => [(x / PAGE_W - 0.5) * CW, (1 - y / PAGE_H) * CD]), { depth: T, bevelEnabled: false, curveSegments: 4 });
+    fg.translate(0, 0, -T - 0.0004);
+    const bg = new THREE.ExtrudeGeometry(toShape(base, ([x, y]) => [(x / PAGE_W - 0.5) * CW, -(-CD / 2 + y / PAGE_H * CD)]), { depth: T, bevelEnabled: false, curveSegments: 4 });
+    bg.rotateX(-Math.PI / 2); bg.translate(0, -T, 0);
+    this.flapMesh.geometry.dispose(); this.flapMesh.geometry = fg;
+    this.baseMesh.geometry.dispose(); this.baseMesh.geometry = bg;
+    this.frontZ = (x) => {
+      const u = (x / CW + 0.5) * PAGE_W; let best = 0;
+      for (const [px, py] of base) if (Math.abs(px - u) < PAGE_W * 0.04) best = Math.max(best, py);
+      return -CD / 2 + (best || PAGE_H) / PAGE_H * CD;
+    };
+    this.topY = shape === 'arch' ? CD * 0.62 : CD * 0.9;
+    if (this.swag) this.layoutLights();
+    if (this.charms) this.layoutCharms();
   }
 
   buildPops(card) {
@@ -175,11 +217,10 @@ export class CardScene {
       if (!this.popTex[it.st]) this.popTex[it.st] = { front: canvasTex(sc.cut, this.renderer), back: canvasTex(sc.back, this.renderer) };
       let pw = it.s * CW, ph = pw * sc.ratio;
       const maxH = CD * 0.9; if (ph > maxH) { pw *= maxH / ph; ph = maxH; }
-      // 贴图包含白边，几何尺寸也相应放大
       const k = sc.cut.width / sc.cw; const gw = pw * k, gh = ph * (sc.cut.height / sc.ch);
       const ihFrac = (it.s * PAGE_W * sc.ratio) / PAGE_H;
       const z = Math.min(CD / 2 - 0.03, -CD / 2 + (it.y + ihFrac / 2) * CD);
-      return { it, gw, gh, ph, x: (it.x - 0.5) * CW, z, tex: this.popTex[it.st], k: (sc.cut.height - sc.ch) / 2 / sc.cut.height };
+      return { it, gw, gh, x: (it.x - 0.5) * CW, z, tex: this.popTex[it.st], k: (sc.cut.height - sc.ch) / 2 / sc.cut.height };
     }).sort((a, b) => a.z - b.z);
     list.forEach((p, i) => {
       const g = new THREE.Group(); g.position.set(p.x, 0.001, p.z);
@@ -190,11 +231,10 @@ export class CardScene {
       backM.rotation.y = Math.PI; backM.position.z = -0.002;
       if (p.it.fl) { front.scale.x = -1; backM.scale.x = -1; }
       g.add(front, backM);
-      // 底部小折片，像真的立体卡片
       const tab = new THREE.Mesh(new THREE.PlaneGeometry(p.gw * 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.95 }));
-      tab.rotation.x = -Math.PI / 2; tab.position.set(0, 0.0012, -0.026); tab.receiveShadow = true;
+      tab.rotation.x = -Math.PI / 2; tab.position.set(p.x, 0.0012, p.z - 0.026); tab.receiveShadow = true;
       g.userData = { delay: list.length > 1 ? 0.15 + 0.32 * (i / (list.length - 1)) : 0.25, tab };
-      this.pops.add(g); this.pops.add(tab); tab.position.x = p.x; tab.position.z = p.z - 0.026;
+      this.pops.add(g, tab);
     });
   }
 
@@ -213,50 +253,111 @@ export class CardScene {
     const fo = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: tx.flapOut, alphaTest: 0.5, roughness: 0.85 }));
     fo.castShadow = true; fo.receiveShadow = true; flap.add(fo);
     const fi = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: tx.flapIn, alphaTest: 0.5, roughness: 0.9 }));
-    fi.rotation.y = Math.PI; fi.scale.x = -1; flap.add(fi);
-    fi.scale.x = 1;
+    fi.rotation.y = Math.PI; flap.add(fi);
 
-    // 封蜡（两半）
     const seal = this.seal = new THREE.Group(); seal.position.set(0, E_H / 2 - FH + 0.13, 0.058); env.add(seal);
     const R = 0.15;
     const sealMat = new THREE.MeshStandardMaterial({ map: tx.seal, bumpMap: tx.sealBump, bumpScale: 2.2, roughness: 0.32, metalness: 0.05, transparent: true });
     tx.seal.repeat.set(1 / (2 * R * 1.2), 1 / (2 * R * 1.2)); tx.seal.offset.set(0.5, 0.5);
     tx.sealBump.repeat.copy(tx.seal.repeat); tx.sealBump.offset.copy(tx.seal.offset);
-    tx.seal.wrapS = tx.seal.wrapT = tx.sealBump.wrapS = tx.sealBump.wrapT = THREE.ClampToEdgeWrapping;
     const sideMat = new THREE.MeshStandardMaterial({ color: 0x9a2a26, roughness: 0.4, transparent: true });
     this.sealMats = [sealMat, sideMat];
-    this.sealHalves = sealShapes(R).map((shape, i) => {
+    this.sealHalves = sealShapes(R).map(shape => {
       const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.014, bevelSegments: 4, curveSegments: 6 });
       const m = new THREE.Mesh(geo, [sealMat, sideMat]); m.castShadow = true; seal.add(m);
       return m;
     });
   }
 
+  // Light strands: a swag along the top of the backdrop + two strands running
+  // from the top corners of the backdrop down to the front corners of the base.
   buildLights() {
-    const g = this.lightString = new THREE.Group(); this.flap.add(g);
-    const pts = [];
-    const swoops = 3, y0 = CD - 0.07, sag = 0.09;
-    for (let i = 0; i <= 90; i++) {
-      const u = i / 90, x = lerp(-CW / 2 + 0.05, CW / 2 - 0.05, u);
-      const f = (u * swoops) % 1;
-      pts.push(new THREE.Vector3(x, y0 - sag * Math.sin(Math.PI * f), 0.012));
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 0.0035, 5), new THREE.MeshStandardMaterial({ color: 0x2f5a3a, roughness: 0.6 }));
-    g.add(wire);
     const cols = [0xff6b5e, 0xffd25e, 0x7fdc8f, 0x7fb8ff, 0xff9ed2];
     const glow = glowTexture();
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x24452e });
     this.bulbs = [];
-    const n = 22;
-    for (let i = 0; i < n; i++) {
-      const p = curve.getPoint((i + 0.5) / n);
-      const color = new THREE.Color(cols[i % cols.length]);
+    const mkBulb = (parent, i) => {
+      const color = new THREE.Color(cols[((i % cols.length) + cols.length) % cols.length]);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 10), new THREE.MeshBasicMaterial({ color }));
-      bulb.position.set(p.x, p.y - 0.018, p.z + 0.006); bulb.scale.y = 1.3;
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
-      halo.scale.set(0.15, 0.15, 1); halo.position.copy(bulb.position); halo.position.z += 0.01;
-      g.add(bulb, halo);
-      this.bulbs.push({ bulb, halo, color, phase: i * 1.7 });
+      bulb.scale.y = 1.3;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+      halo.scale.set(0.16, 0.16, 1);
+      parent.add(bulb, halo);
+      const b = { bulb, halo, color, phase: i * 1.7 }; this.bulbs.push(b); return b;
+    };
+    const swag = this.swag = new THREE.Group(); this.flap.add(swag);
+    this.swagWire = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(91).fill(0).map(() => new THREE.Vector3())), wireMat);
+    swag.add(this.swagWire);
+    this.swagBulbs = new Array(14).fill(0).map((_, i) => mkBulb(swag, i));
+    this.strandGroup = new THREE.Group(); this.card.add(this.strandGroup);
+    this.strands = [-1, 1].map(side => {
+      const wire = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(41).fill(0).map(() => new THREE.Vector3())), wireMat);
+      wire.frustumCulled = false;
+      this.strandGroup.add(wire);
+      return { side, wire, bulbs: new Array(11).fill(0).map((_, i) => mkBulb(this.strandGroup, i + side + 3)) };
+    });
+    this.layoutLights();
+  }
+  layoutLights() {
+    const y0 = this.topY ?? CD * 0.9, xA = CW / 2 - 0.08, sag = 0.08;
+    const pts = [];
+    for (let i = 0; i <= 90; i++) {
+      const u = i / 90, f = (u * 3) % 1;
+      pts.push(new THREE.Vector3(lerp(-xA, xA, u), y0 - sag * Math.sin(Math.PI * f), 0.012));
+    }
+    this.swagWire.geometry.setFromPoints(pts);
+    const curve = new THREE.CatmullRomCurve3(pts);
+    this.swagBulbs.forEach((b, i) => {
+      const p = curve.getPoint((i + 0.5) / this.swagBulbs.length);
+      b.bulb.position.set(p.x, p.y - 0.018, p.z + 0.006); b.halo.position.set(p.x, p.y - 0.018, p.z + 0.02);
+    });
+  }
+  updateStrands() {
+    this.flap.updateMatrix();
+    const y0 = this.topY ?? CD * 0.9, xA = CW / 2 - 0.08;
+    for (const s of this.strands) {
+      const A = new THREE.Vector3(s.side * xA, y0, 0.012).applyMatrix4(this.flap.matrix);
+      const xb = s.side * (CW / 2 - 0.1);
+      const B = new THREE.Vector3(xb, 0.012, this.frontZ(xb) - 0.07);
+      const P = (t) => new THREE.Vector3(lerp(A.x, B.x, t) + s.side * 0.07 * Math.sin(Math.PI * t), lerp(A.y, B.y, t) - 0.16 * Math.sin(Math.PI * t) + 0.02, lerp(A.z, B.z, t));
+      const arr = s.wire.geometry.attributes.position;
+      for (let i = 0; i <= 40; i++) { const p = P(i / 40); arr.setXYZ(i, p.x, p.y, p.z); }
+      arr.needsUpdate = true;
+      s.bulbs.forEach((b, i) => {
+        const p = P((i + 0.6) / (s.bulbs.length + 0.2));
+        b.bulb.position.set(p.x, p.y - 0.016, p.z); b.halo.position.set(p.x, p.y - 0.016, p.z + 0.01);
+      });
+    }
+  }
+
+  // Pull-cord charms hanging from the front edge of the base
+  buildCharms() {
+    const g = this.charmGroup = new THREE.Group(); this.card.add(g);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xf3e3c8 });
+    this.charms = CHARMS.map((c, i) => {
+      const grp = new THREE.Group(); g.add(grp);
+      const cord = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -0.3, 0)]), lineMat);
+      cord.frustumCulled = false;
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd9b15a, roughness: 0.4 }));
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.1 }));
+      sprite.center.set(0.5, 1); sprite.scale.set(0.2, 0.2 * 360 / 256, 1);
+      sprite.userData.charm = i;
+      grp.add(cord, knot, sprite);
+      return { ...c, grp, cord, sprite, len: [0.2, 0.28, 0.24, 0.17][i], p: 0, v: 0, ang: 0, angV: 0, dragging: false, auto: 0 };
+    });
+    this.layoutCharms();
+  }
+  layoutCharms() {
+    const us = [0.2, 0.4, 0.6, 0.8];
+    this.charms.forEach((c, i) => {
+      const x = (us[i] - 0.5) * CW;
+      c.grp.position.set(x, -T, this.frontZ(x) - 0.03);
+    });
+  }
+  refreshCharmTextures() {
+    for (const c of this.charms) {
+      if (c.sprite.material.map) continue;
+      c.sprite.material.map = canvasTex(charmCanvas(c.st, c.label), this.renderer); c.sprite.material.needsUpdate = true;
     }
   }
 
@@ -264,11 +365,11 @@ export class CardScene {
     const N = this.mode === 'preview' ? 260 : 520;
     const pos = new Float32Array(N * 3); this.snowVel = [];
     for (let i = 0; i < N; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 6; pos[i * 3 + 1] = Math.random() * 4 - 0.6; pos[i * 3 + 2] = (Math.random() - 0.5) * 4 - 0.4;
+      pos[i * 3] = (Math.random() - 0.5) * 6; pos[i * 3 + 1] = Math.random() * 4 - 0.8; pos[i * 3 + 2] = (Math.random() - 0.5) * 4 - 0.4;
       this.snowVel.push({ v: 0.12 + Math.random() * 0.2, ph: Math.random() * 6.28, a: 0.05 + Math.random() * 0.12 });
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: flakeTexture(), size: 0.045, transparent: true, depthWrite: false, opacity: 0.9 }));
+    this.snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: flakeTexture(), size: 0.045, transparent: true, depthWrite: false, opacity: 0 }));
     this.scene.add(this.snow);
   }
 
@@ -276,24 +377,22 @@ export class CardScene {
     const g = this.sparkles = new THREE.Group(); this.scene.add(g);
     const tex = sparkTexture();
     const r = (a, b) => a + Math.random() * (b - a);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 30; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
       const side = i % 2 ? 1 : -1;
-      s.position.set(side * r(0.55, 1.25), r(0.1, 1.55), r(-0.7, 0.6));
+      s.position.set(side * r(0.5, 1.3), r(-0.3, 1.55), r(-0.7, 0.7));
       s.userData = { base: r(0.05, 0.12), ph: r(0, 6.28), sp: r(1.5, 3.5) };
       g.add(s);
     }
   }
 
-  // ---------- 数据 ----------
+  // ---------- data ----------
   async setCard(card) {
     this.card_ = card;
     const c = this.canvases, t = this.textures;
-    renderPage(c.cover.getContext('2d'), card, 'cover', { forTexture: true });
-    renderPage(c.back.getContext('2d'), card, 'back', { forTexture: true });
-    renderPage(c.floor.getContext('2d'), card, 'floor', { forTexture: true });
-    renderCardBack(c.cardBack.getContext('2d'), card);
-    for (const k of ['cover', 'back', 'floor', 'cardBack']) t[k].needsUpdate = true;
+    this.setShape(card.shape || 'rect');
+    for (const p of ['cover', 'back', 'floor']) { renderPage(c[p].getContext('2d'), card, p, { forTexture: true }); t[p].needsUpdate = true; }
+    renderCardBack(c.cardBack.getContext('2d'), card); t.cardBack.needsUpdate = true;
     this.paperMat.color.set(PALETTES[card.pal].paper);
     if (this.env) {
       renderEnvFront(c.envFront.getContext('2d'), card);
@@ -302,26 +401,14 @@ export class CardScene {
       renderEnvFlap(c.flapIn.getContext('2d'), card, true);
       renderSeal(c.seal, c.sealBump, card);
       for (const k of ['envFront', 'envLining', 'flapOut', 'flapIn', 'seal', 'sealBump']) t[k].needsUpdate = true;
-      const sealCol = new THREE.Color(getComputedSealColor(card));
-      this.sealMats[1].color.copy(sealCol).multiplyScalar(0.85);
-      this.envBackMat.color.set(getEnvColor(card));
+      this.sealMats[1].color.set(SEAL_COLORS[card.env.seal].c).multiplyScalar(0.85);
+      this.envBackMat.color.set(ENV_COLORS[card.env.color].c);
     }
     this.buildPops(card);
-    this.lightString.visible = !!card.fx.lights;
-    this.snow.visible = !!card.fx.snow;
-    this.sparkles.visible = !!card.fx.sparkle;
+    this.refreshCharmTextures();
     this.drawBg();
   }
-  updatePages(card) { // 编辑时的快速更新
-    this.card_ = card;
-    const c = this.canvases, t = this.textures;
-    for (const p of ['cover', 'back', 'floor']) { renderPage(c[p].getContext('2d'), card, p, { forTexture: true }); t[p].needsUpdate = true; }
-    renderCardBack(c.cardBack.getContext('2d'), card); t.cardBack.needsUpdate = true;
-    this.paperMat.color.set(PALETTES[card.pal].paper);
-    this.buildPops(card);
-    this.lightString.visible = !!card.fx.lights; this.snow.visible = !!card.fx.snow; this.sparkles.visible = !!card.fx.sparkle;
-    this.drawBg();
-  }
+  updatePages(card) { return this.setCard(card); }
   drawBg() {
     if (!this.card_) return;
     const a = this.aspect || 1, c = this.canvases.bg;
@@ -334,26 +421,47 @@ export class CardScene {
     let w, h;
     if (this.fixedSize) [w, h] = this.fixedSize;
     else { const el = this.canvas.parentElement || this.canvas; w = el.clientWidth || 300; h = el.clientHeight || 300; }
-    if (w === this.w && h === this.h) return;
+    if (w < 2 || h < 2 || (w === this.w && h === this.h)) return;
     this.w = w; this.h = h; this.aspect = w / h;
-    this.renderer.setSize(w, h, !this.fixedSize ? false : false);
+    this.renderer.setSize(w, h, false);
     if (!this.fixedSize) { this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px'; }
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.drawBg();
   }
 
-  // ---------- 控制 ----------
+  // ---------- controls ----------
   play(at = 0) { this.seqStart = this.time - at; }
-  resetSeq() { this.seqStart = null; this.userYaw = 0; }
-  get seqTime() { return this.seqStart == null ? -1 : this.time - this.seqStart; }
-  get isOpened() { return this.seqTime >= SEQ_END - 0.6; }
-  setPreviewView(view) { // 'cover' | 'inside'
-    this.preview.openTarget = view === 'cover' ? 0 : 1;
-    this.preview.uprightTarget = view === 'cover' ? 1 : 0;
+  resetSeq() {
+    this.seqStart = null; this.userYaw = 0;
+    Object.assign(this.fx, { music: false, lights: false, snow: false, sparkle: false });
   }
+  get seqTime() { return this.seqStart == null ? -1 : this.time - this.seqStart; }
+  get isOpened() { return this.mode === 'preview' ? this.preview.open > 0.9 : this.seqTime >= SEQ_END - 0.6; }
+  setPreviewView(view) { this.preview.openTarget = view === 'cover' ? 0 : 1; this.preview.uprightTarget = view === 'cover' ? 1 : 0; }
   dragBy(dx) { this.userYaw = Math.max(-0.75, Math.min(0.75, this.userYaw + dx * 0.006)); }
 
-  // ---------- 动画 ----------
+  pickCharm(clientX, clientY) {
+    if (!this.isOpened || !this.charmGroup.visible) return -1;
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.charms.map(c => c.sprite), false);
+    return hits.length ? hits[0].object.userData.charm : -1;
+  }
+  pullStart(i) { const c = this.charms[i]; c.dragging = true; c.v = 0; }
+  pullMove(i, dyPx) {
+    const c = this.charms[i]; const worldPerPx = (2 * this.camera.position.length() * Math.tan(this.camera.fov * Math.PI / 360)) / (this.h || 500);
+    c.p = Math.max(0, Math.min(0.2, dyPx * worldPerPx * 0.8));
+  }
+  pullEnd(i, force) { const c = this.charms[i]; c.dragging = false; if (force || c.p > 0.035) this.triggerCharm(i); c.angV += (Math.random() - 0.5) * 3; }
+  autoPull(i) { this.charms[i].auto = 0.28; }
+  triggerCharm(i) {
+    const id = this.charms[i].id;
+    this.fx[id] = !this.fx[id];
+    this.onCharm && this.onCharm(id, this.fx[id]);
+  }
+
+  // ---------- animation ----------
   frameCamera(target, dir, halfW, halfH) {
     const cam = this.camera, f = Math.tan(cam.fov * Math.PI / 360);
     const dist = Math.max(halfH / f, halfW / (f * cam.aspect));
@@ -367,11 +475,12 @@ export class CardScene {
     const t = this.time;
     if (this.mode === 'viewer') this.animateViewer(t);
     else this.animatePreview(t, dt);
+    this.animateCharms(t, dt);
     this.animateFx(t, dt);
     this.renderer.render(this.scene, this.camera);
   }
 
-  applyTheta(theta, lightsK = 1) {
+  applyTheta(theta) {
     this.theta = theta;
     this.flap.rotation.x = Math.PI / 2 - theta;
     const prog = theta / OPEN;
@@ -384,43 +493,44 @@ export class CardScene {
       g.scale.y = Math.max(0.001, 0.25 + 0.75 * Math.min(1.05, e));
       if (d.tab) d.tab.visible = pp > 0.001;
     }
-    this.lightString.visible = !!(this.card_ && this.card_.fx.lights) && theta > 1.0;
-    this.lightsK = lightsK;
+    this.swag.visible = theta > 1.0;
+    this.strandGroup.visible = theta > 1.3;
+    if (this.strandGroup.visible) this.updateStrands();
   }
 
   animatePreview(t, dt) {
     const p = this.preview, k = 1 - Math.exp(-dt * 4);
     p.open += (p.openTarget - p.open) * k; p.upright += (p.uprightTarget - p.upright) * k;
-    this.applyTheta(OPEN * eio(clamp01(p.open)), 1);
+    this.applyTheta(OPEN * eio(clamp01(p.open)));
     const up = eio(clamp01(p.upright));
     const card = this.card;
     card.rotation.x = up * Math.PI / 2 * 0.92;
     card.position.set(0, up * 0.62, 0);
     if (!this.dragging) this.userYaw *= 1 - dt * 0.8;
-    card.rotation.y = this.userYaw + Math.sin(t * 0.6) * 0.12;
-    const target = new THREE.Vector3(0, lerp(0.42, 0.62, up), lerp(-0.05, 0, up));
-    const dir = new THREE.Vector3(0, lerp(0.5, 0.12, up), 1);
-    this.frameCamera(target, dir, lerp(1.0, 0.98, up), lerp(0.93, 0.72, up));
+    card.rotation.y = this.userYaw + Math.sin(t * 0.6) * 0.1;
+    this.charmShow = clamp01((p.open - 0.85) / 0.15) * (1 - up);
+    const target = new THREE.Vector3(0, lerp(0.22, 0.62, up), lerp(0.06, 0, up));
+    const dir = new THREE.Vector3(0, lerp(0.42, 0.12, up), 1);
+    this.frameCamera(target, dir, lerp(1.02, 0.98, up), lerp(1.36, 0.72, up));
+    this.ground.material.opacity = 0.32 * (1 - up);
   }
 
   animateViewer(t) {
-    const s = this.seqTime;
+    let s = this.seqTime;
+    if (this.demoEnvelope && s > 2.9) { this.seqStart = null; s = -1; }
     const pSeal = seg(s, 0, 0.9);
     const pFlap = eio(seg(s, 0.3, 1.3));
     const pSlide = eio(seg(s, 1.25, 2.45));
     const pEnvOut = ein(seg(s, 2.3, 3.3));
     const pFly = eio(seg(s, 2.45, 4.3));
     const pOpen = seg(s, 4.3, 6.3);
-    const pLights = seg(s, 5.6, 6.5);
     const idleK = 1 - pSlide;
     const bob = Math.sin(t * 1.6) * 0.025 * idleK;
 
-    // 信封
     const env = this.env;
     env.visible = pEnvOut < 1;
     env.position.set(0, ENV_Y + bob - 2.6 * pEnvOut, -0.4 * pEnvOut);
     env.rotation.set(0, 0, Math.sin(t * 1.1) * 0.02 * idleK + 0.3 * pEnvOut);
-    // 封蜡
     const crack = clamp01((pSeal - 0.3) / 0.7);
     const pulse = pSeal < 0.3 ? Math.sin(pSeal / 0.3 * Math.PI) * 0.14 : 0;
     const breathe = s < 0 ? Math.sin(t * 3) * 0.025 : 0;
@@ -430,79 +540,91 @@ export class CardScene {
     Rr.position.set(0.3 * crack, 0.12 * crack - 1.6 * crack * crack, 0.25 * crack); Rr.rotation.set(0.6 * crack, 0.5 * crack, -1.2 * crack);
     for (const m of this.sealMats) m.opacity = 1 - clamp01((crack - 0.6) / 0.4);
     this.seal.visible = crack < 1;
-    // 封口
     const a = Math.PI * pFlap;
     this.envFlap.rotation.x = -a;
     this.envFlap.position.z = a < Math.PI / 2 ? 0.046 : -0.03;
 
-    // 卡片
     const card = this.card;
     const inY = ENV_Y - 0.09 + bob;
     const outY = inY + 1.45 * pSlide;
-    const fx = 0, fy = lerp(outY, 0, pFly), fz = lerp(0.0, 0, pFly) + Math.sin(Math.PI * pFly) * 0.35;
-    card.position.set(fx, fy, fz);
+    card.position.set(0, lerp(outY, 0, pFly), Math.sin(Math.PI * pFly) * 0.35);
     card.rotation.set(lerp(Math.PI / 2, 0, pFly), 0, Math.sin(Math.PI * pFly) * 0.12);
-    const opened = clamp01(seg(s, 6.3, 7.2));
+    const opened = seg(s, 6.3, 7.2);
     if (!this.dragging) this.userYaw *= 0.985;
-    card.rotation.y = (this.userYaw + Math.sin((t) * 0.55) * 0.07) * opened;
+    card.rotation.y = (this.userYaw + Math.sin(t * 0.55) * 0.06) * opened;
     card.position.y += Math.sin(t * 0.9) * 0.008 * opened;
     const theta = OPEN * (pOpen <= 0 ? 0 : (pOpen < 1 ? back(eio(pOpen) * 0.999 + 0.001, 0.5) : 1));
-    this.applyTheta(theta, pLights);
+    this.applyTheta(theta);
+    this.charmShow = eout(seg(s, 6.1, 7.0));
 
-    // 镜头
     const tA = new THREE.Vector3(0, ENV_Y + 0.16 * pFlap + 0.4 * pSlide, 0);
-    const tC = new THREE.Vector3(0, 0.46, -0.05);
-    const dA = new THREE.Vector3(0, 0.06, 1), dC = new THREE.Vector3(0, 0.45, 1);
+    const tC = new THREE.Vector3(0, 0.22, 0.06);
+    const dA = new THREE.Vector3(0, 0.06, 1), dC = new THREE.Vector3(0, 0.42, 1);
     const cf = eio(seg(s, 2.45, 4.6));
-    this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.12, 1.0, cf), lerp(0.86 + 0.26 * pFlap + 0.3 * pSlide, 1.1, cf));
-
-    // 地面阴影只在卡片落下后出现
+    this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.12, 1.02, cf), lerp(0.86 + 0.26 * pFlap + 0.3 * pSlide, 1.36, cf));
     this.ground.material.opacity = 0.32 * pFly;
-    this.sparkleK = seg(s, 6.0, 7.0);
+  }
+
+  animateCharms(t, dt) {
+    const show = this.charmShow || 0;
+    this.charmGroup.visible = show > 0.01;
+    if (!this.charmGroup.visible) return;
+    this.charms.forEach((c, i) => {
+      if (c.dragging) { /* p follows the pointer */ }
+      else if (c.auto > 0) { c.auto -= dt; c.p += (0.14 - c.p) * Math.min(1, dt * 18); if (c.auto <= 0) this.pullEnd(i, true); }
+      else {
+        // sub-steps keep the spring stable even when frames are slow (video export)
+        const n = Math.ceil(dt / (1 / 240)), h = dt / n;
+        for (let k = 0; k < n; k++) { const acc = -110 * c.p - 7 * c.v; c.v += acc * h; c.p += c.v * h; }
+      }
+      { const n = Math.ceil(dt / (1 / 240)), h = dt / n; for (let k = 0; k < n; k++) { const a = -16 * c.ang - 1.4 * c.angV; c.angV += a * h; c.ang += c.angV * h; } }
+      c.p = Math.max(-0.08, Math.min(0.25, c.p)); c.ang = Math.max(-1.2, Math.min(1.2, c.ang));
+      const len = c.len * show + c.p;
+      c.grp.rotation.z = c.ang * 0.25 + Math.sin(t * 1.3 + i * 1.7) * 0.05;
+      c.grp.rotation.x = Math.sin(t * 0.9 + i) * 0.04;
+      const pos = c.cord.geometry.attributes.position; pos.setXYZ(1, 0, -len, 0); pos.needsUpdate = true;
+      c.sprite.position.set(0, -len + 0.01, 0);
+      const sc = 0.23 * (0.4 + 0.6 * show);
+      c.sprite.scale.set(sc, sc * 360 / 256, 1);
+    });
   }
 
   animateFx(t, dt) {
-    // 灯串闪烁
-    if (this.lightString.visible) {
-      const k = this.lightsK ?? 1;
-      for (const b of this.bulbs) {
-        const f = 0.55 + 0.45 * Math.sin(t * 2.4 + b.phase);
-        b.bulb.material.color.copy(b.color).multiplyScalar(0.45 + 0.75 * f * k);
-        b.halo.material.opacity = 0.85 * f * k;
-      }
+    const k = 1 - Math.exp(-dt * 3);
+    for (const key of ['lights', 'snow', 'sparkle']) this.fxK[key] += ((this.fx[key] ? 1 : 0) - this.fxK[key]) * k;
+    const L = this.fxK.lights;
+    for (const b of this.bulbs) {
+      const f = 0.55 + 0.45 * Math.sin(t * 2.4 + b.phase);
+      b.bulb.material.color.copy(b.color).multiplyScalar(0.32 + (0.45 + 0.75 * f - 0.32) * L);
+      b.halo.material.opacity = 0.9 * f * L;
     }
-    // 雪花
+    this.snow.material.opacity = 0.9 * this.fxK.snow;
+    this.snow.visible = this.fxK.snow > 0.01;
     if (this.snow.visible) {
       const p = this.snow.geometry.attributes.position, arr = p.array;
       for (let i = 0; i < this.snowVel.length; i++) {
         const v = this.snowVel[i];
         arr[i * 3 + 1] -= v.v * dt;
         arr[i * 3] += Math.sin(t * 0.8 + v.ph) * v.a * dt;
-        if (arr[i * 3 + 1] < -0.6) { arr[i * 3 + 1] = 3.4; arr[i * 3] = (Math.random() - 0.5) * 6; }
+        if (arr[i * 3 + 1] < -0.8) { arr[i * 3 + 1] = 3.2; arr[i * 3] = (Math.random() - 0.5) * 6; }
       }
       p.needsUpdate = true;
     }
-    // 闪光
-    if (this.sparkles.visible) {
-      const k = this.mode === 'preview' ? 1 : (this.sparkleK || 0);
-      for (const s of this.sparkles.children) {
-        const u = s.userData, tw = Math.max(0, Math.sin(t * u.sp + u.ph));
-        s.material.opacity = tw * k; s.scale.setScalar(u.base * (0.5 + tw));
-        s.material.rotation = t * 0.5 + u.ph;
-      }
+    const S = this.fxK.sparkle;
+    this.sparkles.visible = S > 0.01;
+    if (this.sparkles.visible) for (const s of this.sparkles.children) {
+      const u = s.userData, tw = Math.max(0, Math.sin(t * u.sp + u.ph));
+      s.material.opacity = tw * S; s.scale.setScalar(u.base * (0.5 + tw));
+      s.material.rotation = t * 0.5 + u.ph;
     }
   }
 
   dispose() {
-    this.running = false; cancelAnimationFrame(this.raf);
+    this.pause();
     if (this.ro) this.ro.disconnect();
-    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => m.dispose()); } });
+    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
     for (const k in this.textures) this.textures[k].dispose();
     for (const k in this.popTex) { this.popTex[k].front.dispose(); this.popTex[k].back.dispose(); }
     this.renderer.dispose();
   }
 }
-
-import { SEAL_COLORS, ENV_COLORS } from './data.js';
-function getComputedSealColor(card) { return SEAL_COLORS[card.env.seal].c; }
-function getEnvColor(card) { return ENV_COLORS[card.env.color].c; }

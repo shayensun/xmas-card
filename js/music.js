@@ -108,6 +108,12 @@ export class MusicBox {
     sched();
   }
   stop() { this.playing = false; clearTimeout(this.timer); }
+  // little "ding" when a charm is pulled
+  ding(pitch = 1) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const t = ctx.currentTime + 0.01;
+    this.tone(1318.5 * pitch, t, 0.3, 0.12, false); this.tone(1975.5 * pitch, t + 0.07, 0.3, 0.08, false);
+  }
   setMuted(m) { if (this.master) this.master.gain.value = m ? 0 : 0.55; }
 }
 
