@@ -1,0 +1,15 @@
+{
+  "name": "xmas-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "圣诞贺卡工坊：在线制作立体弹出式圣诞贺卡",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "update-three": "npm i three@latest && cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js vendor/"
+  },
+  "devDependencies": {
+    "three": "^0.187.0"
+  },
+  "license": "MIT"
+}
