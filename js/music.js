@@ -108,6 +108,20 @@ export class MusicBox {
     sched();
   }
   stop() { this.playing = false; clearTimeout(this.timer); }
+  // sound effects for tapping stickers
+  sfx(kind) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const t = ctx.currentTime + 0.01;
+    if (kind === 'jingle') { [1568, 1976, 2349, 1976].forEach((f, i) => this.tone(f, t + i * 0.06, 0.25, 0.07, false)); return; }
+    if (kind === 'chime') { [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, t + i * 0.08, 0.4, 0.07, false)); return; }
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(this.bus);
+    o.type = kind === 'wobble' ? 'triangle' : 'sine';
+    if (kind === 'boing') { o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.12); o.frequency.exponentialRampToValueAtTime(330, t + 0.3); }
+    else if (kind === 'wobble') { o.frequency.setValueAtTime(420, t); for (let i = 1; i <= 6; i++) o.frequency.linearRampToValueAtTime(i % 2 ? 520 : 400, t + i * 0.05); }
+    else { o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(1300, t + 0.08); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.start(t); o.stop(t + 0.4);
+  }
   // little "ding" when a charm is pulled
   ding(pitch = 1) {
     const ctx = this.ensure(); if (!ctx) return;

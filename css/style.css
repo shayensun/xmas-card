@@ -90,7 +90,8 @@ button { cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 5px 12px; font-size: 15px; min-width: 42px; }
 .chip.on { border-color: var(--red); background: #fde8e3; }
-.shape-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.shape-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.shape-grid .tile svg { max-width: 110px; }
 .tpl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .tile { min-width: 0; border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 5px 4px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; transition: transform .15s; }
 .tile:hover { transform: translateY(-2px); }
@@ -117,6 +118,8 @@ button { cursor: pointer; }
 .view-3d .stage { grid-template-columns: 1fr; } .view-3d .v2d, .view-3d .vpv { display: none; }
 .view-pv .stage { grid-template-columns: 1fr; } .view-pv .v2d, .view-pv .v3d { display: none; }
 .view-edit .stage { grid-template-columns: minmax(0, 1fr) clamp(220px, 26vw, 340px); } .view-edit .v3d { display: none; }
+.view-solo .stage { grid-template-columns: 1fr; } .view-solo .v3d, .view-solo .vpv { display: none; }
+.step-shape .vpv .badge { display: none; }
 .v-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(255,248,236,.95); color: #7a2f2c; font-weight: 600; padding: 9px 18px; border-radius: 99px; box-shadow: 0 6px 20px rgba(0,0,0,.25); pointer-events: none; animation: pulse 1.8s ease-in-out infinite; transition: opacity .4s; white-space: nowrap; }
 .v-hint.gone { opacity: 0; animation: none; }
 @keyframes pulse { 50% { transform: translateX(-50%) scale(1.05); } }
@@ -134,9 +137,9 @@ button { cursor: pointer; }
 .frame.drop canvas { filter: drop-shadow(0 0 0 #f5c451) drop-shadow(0 0 10px rgba(245,196,81,.9)); }
 .frame.popin { animation: popin .35s ease; }
 @keyframes popin { 40% { transform: scale(1.015); } }
-.itembar { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%) scale(.9); display: flex; gap: 3px; background: #fff; border: 2px solid var(--line); border-radius: 99px; padding: 3px 5px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: .18s; z-index: 3; white-space: nowrap; }
+.itembar { position: absolute; left: 50%; top: 0; transform: translate(-50%, -100%) scale(.9); display: flex; gap: 3px; background: #fff; border: 2px solid var(--line); border-radius: 99px; padding: 3px 5px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: .18s; z-index: 3; white-space: nowrap; }
 .itembar.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -100%) scale(1); }
-.view-edit .v2d { padding-top: 44px; }
+.itembar.below, .itembar.below.show { transform: translate(-50%, 0); }
 .itembar button { border: 0; background: none; border-radius: 99px; padding: 5px 10px; font-size: 14px; font-weight: 600; }
 .itembar button:hover { background: #fff3e4; }
 .itembar button.on { background: #e1f0e2; color: #2f6b48; }
@@ -200,7 +203,7 @@ button { cursor: pointer; }
   .top .btn.ghost::before { content: '↺'; font-size: 15px; }
   .main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr); padding: 8px; gap: 8px; }
   .stage { order: -1; }
-  .view-edit .stage { grid-template-columns: 1fr; }
+  .view-edit .stage, .view-solo .stage { grid-template-columns: 1fr; }
   .view-edit .vpv { display: none; }
   .mascot { display: none; }
   .pbody { padding: 6px 10px 10px; }
@@ -213,10 +216,12 @@ button { cursor: pointer; }
   .st { border-radius: 9px; padding: 2px; }
   .st i { display: none; }
   .sw { width: 26px; height: 26px; }
+  .shape-grid .tile svg { max-width: 64px; }
+  .tpl-grid .tile canvas { max-height: 48px; object-fit: cover; }
+  .field textarea { max-height: 58px; }
   .nav { padding: 6px 10px 8px; gap: 8px; }
   .req { font-size: 12.5px; }
   .btn.big { padding: 8px 16px; font-size: 15px; }
-  .view-edit .v2d { padding-top: 40px; }
   .viewer .hint { font-size: 15px; }
   .viewer .bar { top: auto; left: 0; bottom: max(18px, env(safe-area-inset-bottom)); justify-content: center; }
 }

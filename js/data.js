@@ -5,11 +5,11 @@ export const PAGE_W = 1600;
 export const PAGE_H = 1200;
 
 export const PALETTES = {
-  berry: { name: 'Berry Red', main: '#e0564f', deep: '#a83a35', accent: '#5aa073', light: '#fbe1d9', paper: '#fff8ec', ink: '#6b3a2e' },
-  pine: { name: 'Pine Green', main: '#4f9a6a', deep: '#2f6b48', accent: '#e0564f', light: '#e1f0e2', paper: '#fffaf0', ink: '#2f4a3a' },
-  night: { name: 'Night Blue', main: '#5b74ad', deep: '#33406b', accent: '#f5c451', light: '#e3eaf7', paper: '#fbfaf6', ink: '#33406b' },
-  latte: { name: 'Latte', main: '#c08a5b', deep: '#7a5236', accent: '#e0564f', light: '#f5e7d6', paper: '#fffaf2', ink: '#6a4630' },
-  candy: { name: 'Candy Pink', main: '#ee8c9e', deep: '#c25a6f', accent: '#5fae82', light: '#fde4e9', paper: '#fffafa', ink: '#7a3a4a' },
+  berry: { name: 'Berry Red', main: '#d9605a', deep: '#a9443e', accent: '#8fab74', light: '#f8e2d6', paper: '#fbf1de', ink: '#5b3a2c' },
+  pine: { name: 'Sage Green', main: '#8fab74', deep: '#5f8450', accent: '#d9605a', light: '#e6eedb', paper: '#fbf3e2', ink: '#3f4f36' },
+  night: { name: 'Dusk Blue', main: '#86a3bd', deep: '#4f6587', accent: '#f2c35b', light: '#e2ebf1', paper: '#fbf5ea', ink: '#3e4c6b' },
+  latte: { name: 'Gingerbread', main: '#c4925f', deep: '#8a5a3c', accent: '#d9605a', light: '#f3e4cf', paper: '#fcf3e3', ink: '#5b3a2c' },
+  candy: { name: 'Rose Pink', main: '#e49a98', deep: '#bf6b6c', accent: '#8fab74', light: '#fbe5df', paper: '#fdf4ea', ink: '#6b3a42' },
 };
 
 export const TEMPLATES = {
@@ -21,9 +21,7 @@ export const TEMPLATES = {
 };
 
 export const SHAPES = {
-  rect: { name: 'Classic' },
   round: { name: 'Rounded' },
-  arch: { name: 'Arch' },
   scallop: { name: 'Scallop' },
 };
 
@@ -35,7 +33,7 @@ export const FONTS = {
 };
 export const ROLE_FONT = { title: 'script', msg: 'round', sign: 'hand' };
 
-export const TEXT_COLORS = ['#6b3a2e', '#a83a35', '#e0564f', '#2f6b48', '#33406b', '#c98a1c', '#ffffff', '#fff3c4'];
+export const TEXT_COLORS = ['#5b3a2c', '#a9443e', '#d9605a', '#5f8450', '#4f6587', '#c08a2a', '#ffffff', '#fff3c4'];
 
 export const ENV_COLORS = {
   cream: { name: 'Cream', c: '#f4e3c6' },
@@ -68,13 +66,13 @@ export function defaultCard() {
     env: { color: 'cream', seal: 'red', emblem: 'tree', ch: 'M', to: '', from: '' },
     pages: {
       cover: [
-        { id: uid(), k: 'tx', role: 'title', x: 0.5, y: 0.47, s: 0.15, r: -3, tx: 'Merry\nChristmas', f: 'script', c: '#a83a35' },
+        { id: uid(), k: 'tx', role: 'title', x: 0.5, y: 0.47, s: 0.15, r: -3, tx: 'Merry\nChristmas', f: 'script', c: '#a9443e' },
         { id: uid(), k: 'st', x: 0.28, y: 0.25, s: 0.1, r: -12, st: 'wreath' },
         { id: uid(), k: 'st', x: 0.73, y: 0.72, s: 0.08, r: 10, st: 'star' },
       ],
       back: [
-        { id: uid(), k: 'tx', role: 'msg', x: 0.5, y: 0.42, s: 0.065, r: 0, tx: 'Wishing you a cozy,\nmerry Christmas!', f: 'round', c: '#6b3a2e' },
-        { id: uid(), k: 'tx', role: 'sign', x: 0.64, y: 0.66, s: 0.07, r: -2, tx: '— With love', f: 'hand', c: '#a83a35' },
+        { id: uid(), k: 'tx', role: 'msg', x: 0.5, y: 0.42, s: 0.065, r: 0, tx: 'Wishing you a cozy,\nmerry Christmas!', f: 'round', c: '#5b3a2c' },
+        { id: uid(), k: 'tx', role: 'sign', x: 0.64, y: 0.66, s: 0.07, r: -2, tx: '— With love', f: 'hand', c: '#a9443e' },
         { id: uid(), k: 'st', x: 0.13, y: 0.36, s: 0.085, r: -14, st: 'bell' },
         { id: uid(), k: 'st', x: 0.88, y: 0.4, s: 0.08, r: 12, st: 'snowflake' },
       ],
@@ -97,7 +95,7 @@ export function normalizeCard(c) {
     v: 1,
     tpl: TEMPLATES[c.tpl] ? c.tpl : d.tpl,
     pal: PALETTES[c.pal] ? c.pal : d.pal,
-    shape: SHAPES[c.shape] ? c.shape : 'rect',
+    shape: SHAPES[c.shape] ? c.shape : 'round',
     env: Object.assign({}, d.env, c.env || {}),
     pages: {},
   };

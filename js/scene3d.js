@@ -2,10 +2,10 @@
 // pull-cord charms (music / lights / snow / sparkle), and the whole opening animation.
 import * as THREE from '../vendor/three.module.js';
 import { PAGE_W, PAGE_H, PALETTES, SEAL_COLORS, ENV_COLORS } from './data.js';
-import { CHARMS } from './stickers.js';
+import { CHARMS, REACTIONS } from './stickers.js';
 import {
   makeCanvas, renderPage, renderCardBack, renderEnvFront, renderEnvLining, renderEnvFlap, renderSeal,
-  renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, starPath2D, shapeOutline, fontCSS,
+  renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, starPath2D, shapeOutline, fontCSS, itemSize,
 } from './render2d.js';
 
 const CW = 1.6, CD = 1.2, T = 0.012;           // card width, depth (height), thickness
@@ -49,6 +49,15 @@ const sparkTexture = () => simpleTex((x) => {
   x.fillStyle = 'rgba(255,248,214,1)'; starPath2D(x, 64, 64, 60, 9, 4, 0); x.fill();
 });
 
+// Little burst particles for sticker taps
+const PARTICLE_TEX = {
+  heart: () => simpleTex((x) => { x.fillStyle = '#e8736b'; x.strokeStyle = '#5b3a2c'; x.lineWidth = 7; x.beginPath(); x.moveTo(64, 108); x.bezierCurveTo(-6, 60, 24, 6, 64, 38); x.bezierCurveTo(104, 6, 134, 60, 64, 108); x.closePath(); x.fill(); x.stroke(); }),
+  star: () => simpleTex((x) => { x.fillStyle = '#f2c35b'; x.strokeStyle = '#5b3a2c'; x.lineWidth = 7; starPath2D(x, 64, 66, 54, 24); x.fill(); x.stroke(); }),
+  flake: () => simpleTex((x) => { x.strokeStyle = '#ffffff'; x.lineWidth = 10; x.lineCap = 'round'; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; x.beginPath(); x.moveTo(64 - Math.cos(a) * 50, 64 - Math.sin(a) * 50); x.lineTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); x.stroke(); } }),
+  confetti: () => simpleTex((x) => { const c = ['#d9605a', '#f2c35b', '#8fab74', '#a9c7d6']; for (let i = 0; i < 4; i++) { x.fillStyle = c[i]; x.fillRect((i % 2) * 64 + 10, Math.floor(i / 2) * 64 + 18, 44, 28); } }),
+  note: () => simpleTex((x) => { x.fillStyle = '#5b3a2c'; x.beginPath(); x.ellipse(44, 96, 22, 16, -0.4, 0, 7); x.fill(); x.fillRect(60, 20, 9, 78); x.beginPath(); x.moveTo(60, 20); x.quadraticCurveTo(100, 30, 104, 64); x.quadraticCurveTo(90, 44, 69, 44); x.fill(); }),
+};
+
 // Irregular wax seal, split down the middle into two halves
 function sealShapes(r) {
   const N = 48, pts = [];
@@ -86,6 +95,14 @@ function charmCanvas(stId, label) {
   x.font = `600 34px ${fontCSS('round')}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, -8, 2);
   x.restore();
   return c;
+}
+
+const alphaCache = new WeakMap();
+function alphaAt(canvas, uv) {
+  let data = alphaCache.get(canvas);
+  if (!data) { data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height); alphaCache.set(canvas, data); }
+  const x = Math.min(data.width - 1, Math.max(0, Math.floor(uv.x * data.width))), y = Math.min(data.height - 1, Math.max(0, Math.floor((1 - uv.y) * data.height)));
+  return data.data[(y * data.width + x) * 4 + 3] > 100;
 }
 
 export class CardScene {
@@ -138,6 +155,7 @@ export class CardScene {
     this.buildCharms();
     this.buildSnow();
     this.buildSparkles();
+    this.buildParticles();
 
     this.seqStart = null;
     this.userYaw = 0; this.dragging = false;
@@ -171,6 +189,7 @@ export class CardScene {
     this.baseMesh.castShadow = true; this.baseMesh.receiveShadow = true; card.add(this.baseMesh);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.floor));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.0008; floor.receiveShadow = true; card.add(floor);
+    floor.userData.page = 'floor'; this.floorPlane = floor;
     const under = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.cardBack));
     under.rotation.x = Math.PI / 2; under.position.y = -T - 0.0008; card.add(under);
 
@@ -180,6 +199,7 @@ export class CardScene {
     this.flapMesh.castShadow = true; this.flapMesh.receiveShadow = true; flap.add(this.flapMesh);
     const inside = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.back));
     inside.position.set(0, CD / 2, 0.0005); inside.receiveShadow = true; flap.add(inside);
+    inside.userData.page = 'back'; this.insidePlane = inside;
     const cover = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), pageMat(tx.cover));
     cover.position.set(0, CD / 2, -T - 0.0012); cover.rotation.x = Math.PI; cover.receiveShadow = true; flap.add(cover);
 
@@ -231,9 +251,10 @@ export class CardScene {
       backM.rotation.y = Math.PI; backM.position.z = -0.002;
       if (p.it.fl) { front.scale.x = -1; backM.scale.x = -1; }
       g.add(front, backM);
+      front.userData.popGroup = g;
       const tab = new THREE.Mesh(new THREE.PlaneGeometry(p.gw * 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.95 }));
       tab.rotation.x = -Math.PI / 2; tab.position.set(p.x, 0.0012, p.z - 0.026); tab.receiveShadow = true;
-      g.userData = { delay: list.length > 1 ? 0.15 + 0.32 * (i / (list.length - 1)) : 0.25, tab };
+      g.userData = { delay: list.length > 1 ? 0.15 + 0.32 * (i / (list.length - 1)) : 0.25, tab, it: p.it, front };
       this.pops.add(g, tab);
     });
   }
@@ -386,6 +407,72 @@ export class CardScene {
     }
   }
 
+  buildParticles() {
+    const tex = {}; for (const k in PARTICLE_TEX) tex[k] = PARTICLE_TEX[k]();
+    this.particleTex = tex;
+    this.particles = [];
+    for (let i = 0; i < 70; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.heart, transparent: true, depthWrite: false, depthTest: false }));
+      s.visible = false; s.renderOrder = 10; this.scene.add(s);
+      this.particles.push({ s, life: 0, v: new THREE.Vector3() });
+    }
+  }
+  burst(kind, at, n = 12) {
+    const kinds = { hearts: ['heart'], stars: ['star'], snow: ['flake'], confetti: ['confetti', 'star'], notes: ['note', 'star'] }[kind] || ['heart'];
+    let made = 0;
+    for (const p of this.particles) {
+      if (p.life > 0) continue;
+      p.s.material.map = this.particleTex[kinds[made % kinds.length]]; p.s.material.needsUpdate = true;
+      p.s.position.copy(at); p.s.visible = true; p.life = 1;
+      const a = Math.random() * Math.PI * 2, sp = 0.35 + Math.random() * 0.45;
+      p.v.set(Math.cos(a) * sp * 0.6, 0.6 + Math.random() * 0.7, Math.sin(a) * sp * 0.3);
+      if (kind === 'snow') p.v.set((Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3);
+      p.size = 0.07 + Math.random() * 0.05; p.spin = (Math.random() - 0.5) * 6;
+      if (++made >= n) break;
+    }
+  }
+  // Tap on the open card: pop-ups bounce / wiggle, flat stickers burst
+  tapAt(clientX, clientY) {
+    if (!this.isOpened || !this.card_) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const fronts = this.pops.children.filter(g => g.userData.front && g.visible).map(g => g.userData.front);
+    const hits = this.raycaster.intersectObjects([...fronts, this.insidePlane, this.floorPlane], false);
+    for (const h of hits) {
+      const g = h.object.userData.popGroup;
+      if (g) {
+        // ignore taps on the see-through parts of the cut-out
+        const sc = getSticker(g.userData.it.st);
+        if (sc && h.uv && !alphaAt(sc.cut, h.uv)) continue;
+        const st = g.userData.it.st, re = REACTIONS[st] || 'hop';
+        g.userData.anim = { type: ['wave', 'wiggle', 'ring', 'snow'].includes(re) ? 'wiggle' : 'hop', t0: this.time };
+        const top = new THREE.Vector3(); g.getWorldPosition(top); top.y += 0.25;
+        const kind = re === 'ring' ? 'notes' : re === 'snow' ? 'snow' : re === 'confetti' ? 'confetti' : re === 'stars' ? 'stars' : 'hearts';
+        this.burst(kind, top, 12);
+        const res = { st, sound: re === 'ring' ? 'jingle' : re === 'snow' ? 'chime' : re === 'wiggle' || re === 'wave' ? 'wobble' : 'boing' };
+        this.onTap && this.onTap(res); return res;
+      }
+      const page = h.object.userData.page; if (!page || !h.uv) continue;
+      const px = h.uv.x, py = 1 - h.uv.y;
+      const items = this.card_.pages[page];
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i]; if (page === 'floor' && it.pop) continue;
+        const { w, h: ih } = itemSize(it, PAGE_W, PAGE_H);
+        const a = -it.r * Math.PI / 180, dx = (px - it.x) * PAGE_W, dy = (py - it.y) * PAGE_H;
+        const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+        if (Math.abs(lx) > w / 2 || Math.abs(ly) > ih / 2) continue;
+        const re = it.k === 'st' ? (REACTIONS[it.st] || 'hearts') : 'hearts';
+        const kind = re === 'ring' ? 'notes' : re === 'snow' ? 'snow' : re === 'confetti' ? 'confetti' : re === 'stars' ? 'stars' : 'hearts';
+        this.burst(kind, h.point.clone().add(new THREE.Vector3(0, 0.03, 0.03)), 10);
+        const res = { st: it.st || 'text', sound: re === 'ring' ? 'jingle' : re === 'snow' ? 'chime' : 'pop' };
+        this.onTap && this.onTap(res); return res;
+      }
+      return null;
+    }
+    return null;
+  }
+
   // ---------- data ----------
   async setCard(card) {
     this.card_ = card;
@@ -492,6 +579,18 @@ export class CardScene {
       g.rotation.x = -(Math.PI / 2) * (1 - e);
       g.scale.y = Math.max(0.001, 0.25 + 0.75 * Math.min(1.05, e));
       if (d.tab) d.tab.visible = pp > 0.001;
+      g.position.y = 0.001; g.rotation.z = 0;
+      if (d.anim) {
+        const a = this.time - d.anim.t0;
+        if (a > 1.2) d.anim = null;
+        else if (d.anim.type === 'hop') {
+          const hop = a < 0.45 ? Math.sin(Math.PI * a / 0.45) : 0.25 * Math.sin(Math.PI * (a - 0.45) / 0.3) * (a < 0.75 ? 1 : 0);
+          g.position.y += 0.1 * Math.max(0, hop);
+          g.scale.y *= 1 + 0.12 * Math.sin(a * 16) * Math.exp(-a * 4);
+        } else {
+          g.rotation.z = 0.28 * Math.sin(a * 17) * Math.exp(-a * 3.2);
+        }
+      }
     }
     this.swag.visible = theta > 1.0;
     this.strandGroup.visible = theta > 1.3;
@@ -590,6 +689,17 @@ export class CardScene {
   }
 
   animateFx(t, dt) {
+    for (const p of this.particles) {
+      if (p.life <= 0) continue;
+      p.life -= dt * 0.9;
+      p.v.y -= dt * 1.1;
+      p.s.position.addScaledVector(p.v, dt);
+      const k = Math.max(0, p.life);
+      p.s.material.opacity = Math.min(1, k * 2.5);
+      p.s.scale.setScalar(p.size * (0.6 + 0.6 * Math.min(1, (1 - k) * 6)));
+      p.s.material.rotation += p.spin * dt;
+      if (p.life <= 0) p.s.visible = false;
+    }
     const k = 1 - Math.exp(-dt * 3);
     for (const key of ['lights', 'snow', 'sparkle']) this.fxK[key] += ((this.fx[key] ? 1 : 0) - this.fxK[key]) * k;
     const L = this.fxK.lights;

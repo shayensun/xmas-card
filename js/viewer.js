@@ -26,7 +26,10 @@ export function bindSceneInput(scene, el, { onStart } = {}) {
   const onUp = () => {
     if (!down) return;
     if (down.charm >= 0) scene.pullEnd(down.charm, !down.moved);
-    else if (!down.moved && scene.seqStart == null) onStart && onStart();
+    else if (!down.moved) {
+      if (scene.mode === 'viewer' && scene.seqStart == null) onStart && onStart();
+      else scene.tapAt(down.x, down.y);
+    }
     down = null; scene.dragging = false;
   };
   el.addEventListener('pointerdown', onDown);
@@ -34,6 +37,9 @@ export function bindSceneInput(scene, el, { onStart } = {}) {
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', () => { if (down && down.charm >= 0) scene.pullEnd(down.charm); down = null; scene.dragging = false; });
 }
+
+// Sticker taps → little sound effects
+export function tapHandler() { return (res) => musicBox.sfx(res.sound); }
 
 // Charm → effect: music needs the music box, everything else lives in the scene
 export function charmHandler() {
@@ -63,6 +69,7 @@ export async function mountViewer(card) {
   const scene = new CardScene($('canvas'), { mode: 'viewer' });
   await scene.setCard(card);
   scene.onCharm = charmHandler();
+  scene.onTap = tapHandler();
   window.__viewerScene = scene; // handy for debugging
   setTimeout(() => { $('.loading').style.opacity = 0; setTimeout(() => $('.loading').remove(), 500); }, 250);
 
@@ -80,7 +87,7 @@ export async function mountViewer(card) {
   setInterval(() => {
     if (!shown && scene.seqTime > SEQ_END - 0.2) {
       shown = true; bar.style.opacity = 1; bar.style.pointerEvents = 'auto';
-      if (!pulled) { title.textContent = 'Pull the charms under the card ✨'; title.style.opacity = 1; }
+      if (!pulled) { title.textContent = 'Pull the charms ✨  Tap the characters!'; title.style.opacity = 1; }
     }
   }, 200);
   bindSceneInput(scene, $('.gl'), { onStart: start });

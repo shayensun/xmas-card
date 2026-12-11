@@ -7,10 +7,11 @@ import { STICKERS, stickerSVG, POP_FRIENDLY } from './stickers.js';
 import { loadStickers, ensureFonts, renderPage, getBackground, itemSize, inkFor, shapeOutline, shapePath } from './render2d.js';
 import { CardScene } from './scene3d.js';
 import { musicBox } from './music.js';
-import { bindSceneInput, charmHandler, escapeHTML } from './viewer.js';
+import { bindSceneInput, charmHandler, tapHandler, escapeHTML } from './viewer.js';
 import { recordCard, recordingSupported } from './recorder.js';
 
 const DRAFT_KEY = 'holiday-card-draft-v2';
+const M = 130; // empty margin around the page so handles & toolbar never get cut off
 const svgURL = id => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(stickerSVG(id));
 const DECOR = Object.keys(STICKERS).filter(k => k !== 'bulb');
 
@@ -19,9 +20,9 @@ const STEPS = [
     tip: 'Level 1 — pick an envelope! Tap the wax seal on the right to try it out.',
     need: c => c.env.to.trim().length > 0, needMsg: 'Write who the card is for' },
   { key: 'shape', icon: '✂️', name: 'Shape', view: 'pv',
-    tip: 'Level 2 — choose the shape of your card, a pattern and colors.',
+    tip: 'Level 2 — pick a card shape, a pattern and colors.',
     need: () => true },
-  { key: 'cover', icon: '🎨', name: 'Cover', view: 'edit', page: 'cover',
+  { key: 'cover', icon: '🎨', name: 'Cover', view: 'solo', page: 'cover',
     tip: 'Level 3 — give the cover a title, then add stickers. Drag them around, ⤡ to resize, ↻ to rotate.',
     need: c => roleText(c, 'cover', 'title').trim().length > 0, needMsg: 'Add a cover title' },
   { key: 'inside', icon: '💌', name: 'Message', view: 'edit', page: 'back',
@@ -31,7 +32,7 @@ const STEPS = [
     tip: 'Level 5 — place pop-ups on the base. They spring up when the card opens! Higher up = further back.',
     need: c => c.pages.floor.some(i => i.k === 'st' && i.pop), needMsg: 'Add at least one pop-up' },
   { key: 'done', icon: '🎁', name: 'Send', view: '3d',
-    tip: 'You did it! Pull the charms under the card to try them, then share the link or export a video.',
+    tip: 'You did it! Pull the charms under the card and tap the characters, then share the link or export a video.',
     need: () => true },
 ];
 function roleText(card, page, role) { const it = card.pages[page].find(i => i.k === 'tx' && i.role === role); return it ? it.tx : ''; }
@@ -57,11 +58,10 @@ export async function startEditor(app) {
       <section class="stage">
         <div class="v3d" id="v3d"><canvas></canvas><div class="v-hint" id="vhint"></div></div>
         <div class="v2d" id="v2d">
-          <div class="frame" id="frame"><canvas id="cv" width="${PAGE_W}" height="${PAGE_H}"></canvas><div class="itembar" id="itembar"></div></div>
+          <div class="frame" id="frame"><canvas id="cv" width="${PAGE_W + 2 * M}" height="${PAGE_H + 2 * M}"></canvas><div class="itembar" id="itembar"></div></div>
           <div class="fold-note" id="foldNote"></div>
         </div>
         <div class="vpv" id="vpv"><canvas></canvas>
-          <div class="pv-tabs"><button data-pv="cover">Closed</button><button data-pv="inside">Open</button></div>
           <div class="badge">Live 3D · drag to turn</div>
         </div>
       </section>
@@ -74,11 +74,12 @@ export async function startEditor(app) {
   </div>`;
   const $ = s => app.querySelector(s);
   const cv = $('#cv'), ctx = cv.getContext('2d');
+  const pageCanvas = document.createElement('canvas'); pageCanvas.width = PAGE_W; pageCanvas.height = PAGE_H;
   await ensureFonts(card);
 
   // ---------- 3D scenes ----------
   const pv = new CardScene($('#vpv canvas'), { mode: 'preview', fx: { lights: true } });
-  pv.onCharm = charmHandler();
+  pv.onCharm = charmHandler(); pv.onTap = tapHandler();
   bindSceneInput(pv, $('#vpv'));
   await pv.setCard(card);
   let vs = null; // viewer scene (envelope / final)
@@ -86,6 +87,7 @@ export async function startEditor(app) {
     if (!vs) {
       vs = new CardScene($('#v3d canvas'), { mode: 'viewer', demoEnvelope: true });
       vs.onCharm = (id, on) => { charmHandler()(id, on); $('#vhint').classList.add('gone'); };
+      vs.onTap = tapHandler();
       bindSceneInput(vs, $('#v3d'), { onStart: () => { musicBox.ensure(); vs.play(); $('#vhint').classList.add('gone'); } });
     }
     await vs.setCard(card);
@@ -145,17 +147,15 @@ export async function startEditor(app) {
       v.resetSeq();
       const hint = $('#vhint'); hint.classList.remove('gone');
       if (s.key === 'env') hint.textContent = '👆 Tap the wax seal to test it';
-      else { hint.textContent = '👇 Pull the charms under the card!'; setTimeout(() => { if (step === i) v.play(); }, 500); }
+      else { hint.textContent = '👇 Pull the charms · tap the characters!'; setTimeout(() => { if (step === i) v.play(); }, 500); }
     } else {
       if (vs) vs.pause();
-      pv.resume();
+      if (s.view === 'solo') pv.pause(); else pv.resume();
       pvView = s.key === 'shape' || s.key === 'cover' ? 'cover' : 'inside';
-      pv.setPreviewView(pvView); syncPvTabs();
+      pv.setPreviewView(pvView);
       requestAnimationFrame(() => { fitStage(); drawStage(); });
     }
   }
-  function syncPvTabs() { app.querySelectorAll('[data-pv]').forEach(b => b.classList.toggle('on', b.dataset.pv === pvView)); }
-  $('#vpv').addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (b) { pvView = b.dataset.pv; pv.setPreviewView(pvView); syncPvTabs(); } });
 
   // ---------- panels ----------
   const sw = (attr, entries, cur) => `<div class="swatches">${entries.map(([k, v]) => `<button class="sw ${k === cur ? 'on' : ''}" data-${attr}="${k}" title="${v.name}" style="background:${v.c}"></button>`).join('')}</div>`;
@@ -246,7 +246,7 @@ export async function startEditor(app) {
     for (const p of ['cover', 'back']) {
       const oldInk = inkFor(card.tpl, card.pal, p), newInk = inkFor(tpl, pal, p);
       for (const it of card.pages[p]) if (it.k === 'tx' && it.c.toLowerCase() === oldInk.toLowerCase()) it.c = newInk;
-      if (tpl === 'night' && card.tpl !== 'night') for (const it of card.pages[p]) if (it.k === 'tx' && /^#(6b3a2e|a83a35|2f6b48|33406b)$/i.test(it.c)) it.c = it.role === 'title' ? '#fff3c4' : '#ffffff';
+      if (tpl === 'night' && card.tpl !== 'night') for (const it of card.pages[p]) if (it.k === 'tx' && /^#(5b3a2c|a9443e|5f8450|4f6587|3e4c6b|3f4f36|6b3a42)$/i.test(it.c)) it.c = it.role === 'title' ? '#fff3c4' : '#ffffff';
       if (tpl !== 'night' && card.tpl === 'night') for (const it of card.pages[p]) if (it.k === 'tx' && /^#(ffffff|fff3c4|fff6dc)$/i.test(it.c)) it.c = PALETTES[pal].ink;
     }
     card.tpl = tpl; card.pal = pal; changed(); renderPanel();
@@ -268,23 +268,26 @@ export async function startEditor(app) {
   function fitStage() {
     const box = $('#v2d'); if (!box.clientWidth) return;
     const W = box.clientWidth - 8, H = box.clientHeight - 34;
-    let w = W, h = w * 3 / 4; if (h > H) { h = H; w = h * 4 / 3; }
+    const AR = (PAGE_W + 2 * M) / (PAGE_H + 2 * M); let w = W, h = w / AR; if (h > H) { h = H; w = h * AR; }
     Object.assign($('#frame').style, { width: w + 'px', height: h + 'px' });
   }
   new ResizeObserver(() => { fitStage(); drawStage(); }).observe($('#v2d'));
   const sf = () => cv.width / (cv.clientWidth || cv.width);
 
   function drawStage() {
-    if (STEPS[step].view !== 'edit') return;
+    if (!['edit', 'solo'].includes(STEPS[step].view)) return;
     const pg = page();
-    renderPage(ctx, card, pg);
-    ctx.save(); shapePath(ctx, card.shape, pg !== 'back', PAGE_W, PAGE_H);
-    ctx.strokeStyle = 'rgba(90,58,46,.35)'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.stroke(); ctx.restore();
+    const pc = pageCanvas.getContext('2d');
+    renderPage(pc, card, pg);
+    pc.save(); shapePath(pc, card.shape, pg !== 'back', PAGE_W, PAGE_H);
+    pc.strokeStyle = 'rgba(90,58,46,.35)'; pc.lineWidth = 4; pc.setLineDash([14, 10]); pc.stroke(); pc.restore();
+    ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(pageCanvas, M, M);
+    positionItemBar();
     $('#foldNote').textContent = pg === 'floor' ? '↑ Fold line — the backdrop stands up along the top edge' : pg === 'back' ? '↓ Fold line is at the bottom edge' : 'This is the front of the closed card';
     const it = sel(); if (!it) return;
     const { w, h } = itemSize(it), k = sf(), pad = 8 * k;
     ctx.save();
-    ctx.translate(it.x * PAGE_W, it.y * PAGE_H); ctx.rotate(it.r * Math.PI / 180);
+    ctx.translate(M + it.x * PAGE_W, M + it.y * PAGE_H); ctx.rotate(it.r * Math.PI / 180);
     ctx.strokeStyle = '#e0564f'; ctx.lineWidth = 2.5 * k; ctx.setLineDash([8 * k, 6 * k]);
     ctx.strokeRect(-w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(0, -h / 2 - pad); ctx.lineTo(0, -h / 2 - 34 * k); ctx.stroke();
@@ -312,7 +315,7 @@ export async function startEditor(app) {
     for (let i = arr.length - 1; i >= 0; i--) { const it = arr[i], l = toLocal(it, p), { w, h } = itemSize(it); if (Math.abs(l.x) <= w / 2 + 6 && Math.abs(l.y) <= h / 2 + 6) return it; }
     return null;
   }
-  const toCanvas = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+  const toCanvas = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width - M, y: (e.clientY - r.top) * cv.height / r.height - M }; };
 
   let drag = null;
   cv.addEventListener('pointerdown', e => {
@@ -354,7 +357,7 @@ export async function startEditor(app) {
   frame.addEventListener('drop', e => { e.preventDefault(); frame.classList.remove('drop'); const id = e.dataTransfer.getData('text/sticker'); if (STICKERS[id]) { const p = toCanvas(e); addSticker(id, p.x / PAGE_W, p.y / PAGE_H); } });
 
   function addSticker(id, x, y) {
-    if (STEPS[step].view !== 'edit') return;
+    if (!['edit', 'solo'].includes(STEPS[step].view)) return;
     const floor = page() === 'floor';
     const it = { id: uid(), k: 'st', st: id, x: x ?? 0.5 + (Math.random() - 0.5) * 0.3, y: y ?? (floor ? 0.4 : 0.5) + (Math.random() - 0.5) * 0.25, s: floor ? 0.18 : 0.12, r: floor ? 0 : Math.round((Math.random() - 0.5) * 20) };
     if (floor) it.pop = true;
@@ -364,9 +367,18 @@ export async function startEditor(app) {
   function removeSel() { const arr = items(), i = arr.findIndex(x => x.id === selId); if (i >= 0) { arr.splice(i, 1); selId = null; changed(); renderItemBar(); } }
   function layer(dir) { const arr = items(), i = arr.findIndex(x => x.id === selId); if (i < 0) return; const j = clamp(i + dir, 0, arr.length - 1); const [it] = arr.splice(i, 1); arr.splice(j, 0, it); changed(); }
 
+  // keep the toolbar right above the selected item (or below it when there's no room)
+  function positionItemBar() {
+    const bar = $('#itembar'), it = sel(); if (!it || !bar.classList.contains('show')) return;
+    const { w, h } = itemSize(it), k = cv.clientWidth / cv.width, ext = Math.max(w, h) / 2 + 60;
+    let cx = (M + it.x * PAGE_W) * k, top = (M + it.y * PAGE_H - ext) * k - 8, below = false;
+    if (top - bar.offsetHeight < 0) { top = (M + it.y * PAGE_H + ext) * k + 8; below = true; }
+    const half = bar.offsetWidth / 2; cx = Math.max(half + 4, Math.min(cv.clientWidth - half - 4, cx));
+    bar.style.left = cx + 'px'; bar.style.top = top + 'px'; bar.classList.toggle('below', below);
+  }
   function renderItemBar() {
     const bar = $('#itembar'), it = sel();
-    if (!it || STEPS[step].view !== 'edit') { bar.innerHTML = ''; bar.classList.remove('show'); return; }
+    if (!it || !['edit', 'solo'].includes(STEPS[step].view)) { bar.innerHTML = ''; bar.classList.remove('show'); return; }
     let h = '';
     if (it.k === 'st') {
       h += `<button data-ib="flip" title="Flip">⇋</button><button data-ib="dup" title="Duplicate">⧉</button>`;
@@ -374,7 +386,7 @@ export async function startEditor(app) {
     } else h += `<span class="t">Edit the text in the panel ←</span>`;
     h += `<button data-ib="up" title="Bring forward">⬆</button><button data-ib="down" title="Send backward">⬇</button>`;
     if (it.k === 'st') h += `<button data-ib="del" title="Delete">🗑</button>`;
-    bar.innerHTML = h; bar.classList.add('show');
+    bar.innerHTML = h; bar.classList.add('show'); positionItemBar();
   }
   $('#itembar').addEventListener('click', e => {
     const b = e.target.closest('[data-ib]'), it = sel(); if (!b || !it) return;

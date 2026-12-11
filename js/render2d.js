@@ -70,6 +70,11 @@ export function loadStickers() {
       }
       const cut = makeCanvas(white.width, white.height); const cc = cut.getContext('2d');
       cc.drawImage(white, 0, 0); cc.drawImage(img, b, b, cw, ch);
+      { // soft paper grain on top of the art
+        const gr = rng(id.length * 97 + cw); cc.globalCompositeOperation = 'source-atop';
+        for (let i = 0; i < 2600; i++) { cc.fillStyle = gr() < 0.5 ? 'rgba(90,58,44,0.07)' : 'rgba(255,255,255,0.10)'; const s = 1 + gr() * 2.2; cc.fillRect(gr() * cut.width, gr() * cut.height, s, s); }
+        cc.globalCompositeOperation = 'source-over';
+      }
       // 立体卡片背面：纸张背面的米白色
       const back = makeCanvas(white.width, white.height); const bc = back.getContext('2d');
       bc.drawImage(white, 0, 0); bc.globalCompositeOperation = 'source-in'; bc.fillStyle = '#f3ece0'; bc.fillRect(0, 0, back.width, back.height);
@@ -184,23 +189,23 @@ function snowHills(ctx, y0, colorA = '#ffffff', colorB = '#e7eef8') {
   ctx.fillStyle = colorA;
   ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, y0 + 110); ctx.bezierCurveTo(W * 0.3, y0 + 40, W * 0.55, y0 + 150, W, y0 + 70); ctx.lineTo(W, H); ctx.fill();
 }
+// Base (floor) of the pop-up: the same warm paper as the rest of the card, dusted with snow
 function snowGround(ctx, pal, r) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#eef3f8'); g.addColorStop(1, '#fbfdff');
+  g.addColorStop(0, mix(pal.paper, pal.light, 0.35)); g.addColorStop(1, mix(pal.paper, '#ffffff', 0.25));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // 雪堆的柔和起伏
-  for (let i = 0; i < 26; i++) {
+  paperGrain(ctx, W, H, r, 1800);
+  for (let i = 0; i < 22; i++) {
     const x = r() * W, y = r() * H, rad = 80 + r() * 200;
     const gg = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    gg.addColorStop(0, 'rgba(255,255,255,0.9)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
+    gg.addColorStop(0, 'rgba(255,255,255,0.55)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
   }
-  for (let i = 0; i < 260; i++) {
-    ctx.fillStyle = `rgba(150,180,215,${0.15 + r() * 0.25})`;
+  for (let i = 0; i < 200; i++) {
+    ctx.fillStyle = hexA(pal.main, 0.12 + r() * 0.15);
     ctx.beginPath(); ctx.arc(r() * W, r() * H, 1.5 + r() * 3, 0, 7); ctx.fill();
   }
-  // 小脚印
-  ctx.fillStyle = 'rgba(160,185,215,0.28)';
+  ctx.fillStyle = hexA(pal.deep, 0.16);
   for (let i = 0; i < 9; i++) {
     const x = W * 0.06 + i * 70, y = H * 0.93 - i * 26 + (i % 2) * 22;
     ctx.beginPath(); ctx.ellipse(x, y, 13, 19, -0.6, 0, 7); ctx.fill();
@@ -440,7 +445,7 @@ export function renderEnvFront(ctx, card) {
   ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(w / 2, vY - 4); ctx.lineTo(w - 4, 0); ctx.stroke();
   // 文字
   const dark = ['red', 'green', 'blue'].includes(card.env.color);
-  const ink = dark ? '#fff8ec' : '#6b3a2e';
+  const ink = dark ? '#fff8ec' : '#5b3a2c';
   ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   if (card.env.to) {
     ctx.font = `92px ${fontCSS('hand')}`; ctx.fillText('To: ' + card.env.to, w * 0.2, h * 0.76);
