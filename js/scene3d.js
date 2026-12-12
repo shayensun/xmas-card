@@ -825,11 +825,11 @@ export class CardScene {
     card.position.set(0, up * 0.62, 0);
     if (!this.dragging) { this.userYaw *= 1 - dt * 0.8; this.userPitch = (this.userPitch || 0) * (1 - dt * 0.8); }
     card.rotation.y = this.userYaw + Math.sin(t * 0.6) * 0.1;
-    card.rotation.x += (this.userPitch || 0) * (1 - up);
+    card.rotation.x += (this.userPitch || 0);
     this.charmShow = 0;
     const target = new THREE.Vector3(0, lerp(0.44, 0.62, up), lerp(-0.05, 0, up));
     const dir = new THREE.Vector3(0, lerp(0.42, 0.12, up), 1);
-    this.frameCamera(target, dir, lerp(1.04, 0.98, up), lerp(1.06, 0.72, up));
+    this.frameCamera(target, dir, lerp(1.04, 1.12, up), lerp(1.06, 0.78, up));
     this.ground.material.opacity = 0.32 * (1 - up);
   }
 

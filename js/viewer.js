@@ -22,7 +22,7 @@ export function bindSceneInput(scene, el, { onStart, onContinue } = {}) {
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.hypot(dx, dy) > 5) down.moved = true;
     if (down.charm >= 0) scene.pullMove(down.charm, dy);
-    else if (scene.isOpened && down.moved) { scene.dragging = true; scene.dragBy(e.movementX || 0, e.movementY || 0); }
+    else if ((scene.isOpened || scene.mode === 'preview') && down.moved) { scene.dragging = true; scene.dragBy(e.movementX || 0, e.movementY || 0); }
   };
   const onUp = () => {
     if (!down) return;
