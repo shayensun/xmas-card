@@ -23,7 +23,7 @@ const STEPS = [
   { key: 'shape', icon: 'shape', name: 'Shape', view: 'pv',
     tip: 'Level 2 — pick a card shape, a pattern and colors.',
     need: () => true },
-  { key: 'cover', icon: 'cover', name: 'Cover', view: 'solo', page: 'cover',
+  { key: 'cover', icon: 'cover', name: 'Cover', view: 'edit', page: 'cover',
     tip: 'Level 3 — give the cover a title, then add stickers. Drag them around, ⤡ to resize, ↻ to rotate.',
     need: c => roleText(c, 'cover', 'title').trim().length > 0, needMsg: 'Add a cover title' },
   { key: 'inside', icon: 'message', name: 'Message', view: 'edit', page: 'back',

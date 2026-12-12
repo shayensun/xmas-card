@@ -125,7 +125,7 @@ button { cursor: pointer; }
 .view-pv .stage { grid-template-columns: 1fr; } .view-pv .v2d, .view-pv .v3d { display: none; }
 .view-edit .stage { grid-template-columns: minmax(0, 1fr) clamp(220px, 26vw, 340px); } .view-edit .v3d { display: none; }
 .view-solo .stage { grid-template-columns: 1fr; } .view-solo .v3d, .view-solo .vpv { display: none; }
-.step-shape .vpv .badge { display: none; }
+.step-shape .vpv .badge, .step-cover .vpv .badge { display: none; }
 .v-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(255,248,236,.95); color: #7a2f2c; font-weight: 600; padding: 9px 18px; border-radius: 99px; box-shadow: 0 6px 20px rgba(0,0,0,.25); pointer-events: none; animation: pulse 1.8s ease-in-out infinite; transition: opacity .4s; white-space: nowrap; }
 .v-hint.gone { opacity: 0; animation: none; }
 @keyframes pulse { 50% { transform: translateX(-50%) scale(1.05); } }
