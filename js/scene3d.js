@@ -531,7 +531,7 @@ export class CardScene {
   }
 
   // ---------- controls ----------
-  play(at = 0) { this.seqStart = this.time - at; this.openReleased = false; this.holding = false; this.autoFxDone = false; }
+  play(at = 0) { this.seqStart = this.time - at; this.openReleased = false; this.holding = false; this.autoFxDone = false; this.cardSfxDone = false; this.onEnvelope && this.onEnvelope(); }
   continueOpen() { this.openReleased = true; this.holding = false; }
   resetSeq() {
     this.seqStart = null; this.userYaw = 0; this.holding = false; this.openReleased = false; this.autoFxDone = false;
@@ -641,6 +641,7 @@ export class CardScene {
       this.seqStart = this.time - HOLD_AT; s = HOLD_AT;
       if (!this.holding) { this.holding = true; this.onHold && this.onHold(); }
     }
+    if (s > HOLD_AT + 0.02 && !this.cardSfxDone) { this.cardSfxDone = true; this.onCardOpen && this.onCardOpen(); }
     // everything switches on as the card opens
     if (s >= 6.2 && !this.autoFxDone) {
       this.autoFxDone = true;

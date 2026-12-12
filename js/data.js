@@ -31,7 +31,7 @@ export const FONTS = {
   round: { css: '"Fredoka", "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif' },
   hand: { css: '"Caveat", "Long Cang", "Kaiti SC", cursive' },
 };
-export const ROLE_FONT = { title: 'script', msg: 'round', sign: 'hand' };
+export const ROLE_FONT = { title: 'script', msg: 'hand', sign: 'hand' };
 
 export const TEXT_COLORS = ['#5b3a2c', '#a9443e', '#d9605a', '#5f8450', '#4f6587', '#c08a2a', '#ffffff', '#fff3c4'];
 
@@ -71,7 +71,7 @@ export function defaultCard() {
         { id: uid(), k: 'st', x: 0.73, y: 0.72, s: 0.08, r: 10, st: 'star' },
       ],
       back: [
-        { id: uid(), k: 'tx', role: 'msg', x: 0.5, y: 0.42, s: 0.065, r: 0, tx: 'Wishing you a cozy,\nmerry Christmas!', f: 'round', c: '#5b3a2c' },
+        { id: uid(), k: 'tx', role: 'msg', x: 0.5, y: 0.42, s: 0.08, r: 0, tx: 'Wishing you a cozy,\nmerry Christmas!', f: 'hand', c: '#5b3a2c' },
         { id: uid(), k: 'tx', role: 'sign', x: 0.64, y: 0.66, s: 0.07, r: -2, tx: '— With love', f: 'hand', c: '#a9443e' },
         { id: uid(), k: 'st', x: 0.13, y: 0.36, s: 0.085, r: -14, st: 'bell' },
         { id: uid(), k: 'st', x: 0.88, y: 0.4, s: 0.08, r: 12, st: 'snowflake' },

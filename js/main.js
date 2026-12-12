@@ -1,5 +1,7 @@
 // Entry: links with #c= open the viewer, otherwise the card maker
 import { decodeCard } from './data.js';
+import { iconURL } from './icons.js';
+{ const l = document.querySelector('link[rel=icon]'); if (l) l.href = iconURL('holiday'); }
 
 async function boot() {
   const app = document.getElementById('app');

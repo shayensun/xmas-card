@@ -108,10 +108,55 @@ export class MusicBox {
     sched();
   }
   stop() { this.playing = false; clearTimeout(this.timer); }
-  // sound effects for tapping stickers
+  // ---- paper sounds built from filtered noise ----
+  noiseBuf() {
+    if (!this._noise) { const ctx = this.ctx, n = ctx.sampleRate; this._noise = ctx.createBuffer(1, n, n); const d = this._noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+    return this._noise;
+  }
+  noise(t, dur, { type = 'bandpass', f0 = 2000, f1 = f0, q = 0.8, vol = 0.2, attack = 0.01, flutter = 0 } = {}) {
+    const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.noiseBuf(); src.loop = true;
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q;
+    fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    if (flutter) for (let i = 1; i < flutter; i++) { const tt = t + attack + (dur - attack) * i / flutter; g.gain.linearRampToValueAtTime(vol * (0.35 + 0.65 * Math.random()), tt); }
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(fl); fl.connect(g); g.connect(this.bus);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+  }
+  thump(t, f = 140, vol = 0.25, dur = 0.12) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + dur + 0.02);
+  }
+  popBlip(t, f = 600, vol = 0.12) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.05); o.frequency.exponentialRampToValueAtTime(f, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.2);
+  }
+
+  // sound effects for tapping stickers (and the envelope / card opening)
   sfx(kind) {
     const ctx = this.ensure(); if (!ctx) return;
     const t = ctx.currentTime + 0.01;
+    if (kind === 'envelope') {
+      // wax seal cracks → flap rustles open → card slides out → card lands
+      this.noise(t + 0.22, 0.06, { type: 'highpass', f0: 1800, vol: 0.5, attack: 0.002 }); this.thump(t + 0.22, 180, 0.22, 0.08);
+      this.noise(t + 0.28, 0.05, { type: 'highpass', f0: 2600, vol: 0.3, attack: 0.002 });
+      this.noise(t + 0.35, 0.95, { f0: 1500, f1: 3200, q: 0.6, vol: 0.12, attack: 0.08, flutter: 9 });
+      this.noise(t + 1.25, 1.1, { f0: 700, f1: 2600, q: 0.9, vol: 0.13, attack: 0.25 });
+      this.noise(t + 2.5, 1.6, { f0: 2400, f1: 500, q: 0.7, vol: 0.09, attack: 0.3 });
+      this.thump(t + 4.15, 110, 0.2, 0.14); this.noise(t + 4.15, 0.12, { f0: 900, vol: 0.12, attack: 0.004 });
+      return;
+    }
+    if (kind === 'cardOpen') {
+      // paper unfolds, pop-ups spring up one after another, a little chime
+      this.noise(t, 1.2, { f0: 900, f1: 2800, q: 0.7, vol: 0.14, attack: 0.2, flutter: 6 });
+      [0.75, 0.92, 1.08, 1.22, 1.36, 1.5].forEach((d, i) => this.popBlip(t + d, 480 + i * 70, 0.1));
+      [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, t + 1.75 + i * 0.09, 0.4, 0.06, false));
+      return;
+    }
     if (kind === 'jingle') { [1568, 1976, 2349, 1976].forEach((f, i) => this.tone(f, t + i * 0.06, 0.25, 0.07, false)); return; }
     if (kind === 'chime') { [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, t + i * 0.08, 0.4, 0.07, false)); return; }
     const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(this.bus);

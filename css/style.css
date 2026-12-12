@@ -50,20 +50,24 @@ button { cursor: pointer; }
   background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 14px, transparent 14px 28px); box-shadow: 0 3px 0 #5e2321; z-index: 2;
 }
 .brand { font-family: var(--title); font-size: 19px; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 600; }
-.brand span { font-size: 24px; }
 .top .btn.ghost { color: #fff8ec; border-color: rgba(255,255,255,.3); }
 
 .levels { list-style: none; display: flex; align-items: center; margin: 0 auto; padding: 0; gap: 0; min-width: 0; }
 .lv { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 99px; cursor: pointer; transition: background .2s; white-space: nowrap; }
-.lv .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.25); transition: transform .25s; }
+.lv .dot { position: relative; width: 38px; height: 38px; display: grid; place-items: center; transition: transform .25s; }
+.ico { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 3px rgba(60,20,10,.25)); }
+.lv .badge-lock, .lv .badge-done { position: absolute; right: -4px; bottom: -3px; font-style: normal; font-size: 10px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #5f8450; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.lv.locked .ico { filter: grayscale(.85) opacity(.55); }
+.brand-ico { width: 34px; height: 34px; }
+.btn-ico { width: 22px; height: 22px; filter: none; }
+.h-ico { width: 28px; height: 28px; display: inline-block; vertical-align: middle; filter: none; }
 .lv .lbl { font-size: 13.5px; font-weight: 500; opacity: .75; }
 .lv.current { background: rgba(255,255,255,.16); }
-.lv.current .dot { background: var(--gold); border-color: #fff3c4; transform: scale(1.12); box-shadow: 0 0 0 4px rgba(245,196,81,.3); animation: glowdot 1.8s ease-in-out infinite; }
+.lv.current .dot { transform: scale(1.18) rotate(-4deg); animation: wobbleico 2.4s ease-in-out infinite; }
+@keyframes wobbleico { 50% { transform: scale(1.18) rotate(4deg); } }
 .lv.current .lbl { opacity: 1; font-weight: 700; }
-.lv.done .dot { background: #fff3c4; border-color: #fff; }
 .lv.done .lbl, .lv.open .lbl { opacity: .95; }
 .lv.locked { cursor: not-allowed; }
-.lv.locked .dot { opacity: .55; font-size: 13px; }
 .lv.locked .lbl { opacity: .45; }
 .levels .path { width: 18px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); }
 @keyframes glowdot { 50% { box-shadow: 0 0 0 8px rgba(245,196,81,.12); } }
@@ -71,7 +75,7 @@ button { cursor: pointer; }
 .main { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 14px; padding: 12px 14px; min-height: 0; }
 .panel { background: var(--panel); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .mascot { display: flex; gap: 10px; align-items: flex-start; padding: 12px 12px 10px; background: #fff3e4; border-bottom: 2px solid var(--line); }
-.m-face { font-size: 34px; line-height: 1; animation: bob 2.4s ease-in-out infinite; }
+.m-face { width: 46px; height: 46px; flex: none; animation: bob 2.4s ease-in-out infinite; }
 .bubble { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 8px 11px; font-size: 13.5px; line-height: 1.45; flex: 1; }
 .bubble::before { content: ''; position: absolute; left: -8px; top: 12px; border: 7px solid transparent; border-right-color: var(--line); border-left: 0; }
 .pbody { padding: 10px 14px 14px; overflow-y: auto; flex: 1; min-height: 0; }
@@ -197,7 +201,7 @@ button { cursor: pointer; }
   .top { padding: 6px 10px; gap: 8px; }
   .brand b { display: none; }
   .lv { padding: 2px; }
-  .lv .dot { width: 28px; height: 28px; font-size: 14px; }
+  .lv .dot { width: 30px; height: 30px; }
   .lv.current .lbl { display: none; }
   .levels .path { width: 8px; }
   .top .btn.ghost { padding: 4px 8px; font-size: 0; }

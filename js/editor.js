@@ -7,8 +7,9 @@ import { STICKERS, stickerSVG, POP_FRIENDLY } from './stickers.js';
 import { loadStickers, ensureFonts, renderPage, getBackground, itemSize, inkFor, shapeOutline, shapePath, renderSceneBg } from './render2d.js';
 import { CardScene } from './scene3d.js';
 import { musicBox } from './music.js';
-import { bindSceneInput, charmHandler, tapHandler, autoFxHandler, escapeHTML } from './viewer.js';
+import { bindSceneInput, charmHandler, tapHandler, autoFxHandler, bindPaperSounds, escapeHTML } from './viewer.js';
 import { recordCard, recordingSupported } from './recorder.js';
+import { icon } from './icons.js';
 
 const DRAFT_KEY = 'holiday-card-draft-v2';
 const M = 130; // empty margin around the page so handles & toolbar never get cut off
@@ -16,22 +17,22 @@ const svgURL = id => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(st
 const DECOR = Object.keys(STICKERS).filter(k => k !== 'bulb');
 
 const STEPS = [
-  { key: 'env', icon: '✉️', name: 'Envelope', view: '3d',
+  { key: 'env', icon: 'envelope', name: 'Envelope', view: '3d',
     tip: 'Level 1 — pick an envelope! Tap the wax seal on the right to try it out.',
     need: c => c.env.to.trim().length > 0, needMsg: 'Write who the card is for' },
-  { key: 'shape', icon: '✂️', name: 'Shape', view: 'pv',
+  { key: 'shape', icon: 'shape', name: 'Shape', view: 'pv',
     tip: 'Level 2 — pick a card shape, a pattern and colors.',
     need: () => true },
-  { key: 'cover', icon: '🎨', name: 'Cover', view: 'solo', page: 'cover',
+  { key: 'cover', icon: 'cover', name: 'Cover', view: 'solo', page: 'cover',
     tip: 'Level 3 — give the cover a title, then add stickers. Drag them around, ⤡ to resize, ↻ to rotate.',
     need: c => roleText(c, 'cover', 'title').trim().length > 0, needMsg: 'Add a cover title' },
-  { key: 'inside', icon: '💌', name: 'Message', view: 'edit', page: 'back',
+  { key: 'inside', icon: 'message', name: 'Message', view: 'edit', page: 'back',
     tip: 'Level 4 — write your message on the inside of the card.',
     need: c => roleText(c, 'back', 'msg').trim().length > 0, needMsg: 'Write your message' },
-  { key: 'pop', icon: '🏠', name: 'Pop-ups', view: 'edit', page: 'floor',
+  { key: 'pop', icon: 'pop', name: 'Pop-ups', view: 'edit', page: 'floor',
     tip: 'Level 5 — place pop-ups on the base. They spring up when the card opens! Higher up = further back.',
     need: c => c.pages.floor.some(i => i.k === 'st' && i.pop), needMsg: 'Add at least one pop-up' },
-  { key: 'done', icon: '🎁', name: 'Send', view: '3d',
+  { key: 'done', icon: 'send', name: 'Send', view: '3d',
     tip: 'You did it! Tap the seal, then tap the card to open it — just like your friend will. Then share the link or export a video.',
     need: () => true },
 ];
@@ -46,13 +47,13 @@ export async function startEditor(app) {
   app.innerHTML = `
   <div class="wiz">
     <header class="top">
-      <div class="brand"><span>🎄</span><b>Holiday Card Workshop</b></div>
+      <div class="brand">${icon('holiday', 'brand-ico')}<b>Holiday Card Workshop</b></div>
       <ol class="levels" id="levels"></ol>
       <button class="btn ghost small" data-act="new" title="Start a new card">↺ Start over</button>
     </header>
     <main class="main" id="main">
       <aside class="panel">
-        <div class="mascot"><div class="m-face">⛄</div><div class="bubble" id="tip"></div></div>
+        <div class="mascot"><div class="m-face">${icon('snowman')}</div><div class="bubble" id="tip"></div></div>
         <div class="pbody" id="pbody"></div>
       </aside>
       <section class="stage">
@@ -87,7 +88,7 @@ export async function startEditor(app) {
     if (!vs) {
       vs = new CardScene($('#v3d canvas'), { mode: 'viewer', demoEnvelope: true });
       vs.onCharm = (id, on) => { charmHandler()(id, on); $('#vhint').classList.add('gone'); };
-      vs.onTap = tapHandler();
+      vs.onTap = tapHandler(); bindPaperSounds(vs);
       vs.onAutoFx = () => { if (STEPS[step].key === 'done') autoFxHandler()(); const h = $('#vhint'); h.textContent = '✨ Tap the characters · pull a charm to switch it off/on'; h.classList.remove('gone'); };
       vs.onHold = () => { const h = $('#vhint'); h.textContent = '💌 Tap the card to open it'; h.classList.remove('gone'); };
       bindSceneInput(vs, $('#v3d'), {
@@ -109,7 +110,7 @@ export async function startEditor(app) {
   function renderLevels() {
     $('#levels').innerHTML = STEPS.map((s, i) => {
       const state = i < step ? 'done' : i === step ? 'current' : i <= maxStep ? 'open' : 'locked';
-      return `<li class="lv ${state}" data-step="${i}" title="${s.name}"><span class="dot">${state === 'locked' ? '🔒' : state === 'done' ? '⭐' : s.icon}</span><span class="lbl">${i + 1}. ${s.name}</span></li>`;
+      return `<li class="lv ${state}" data-step="${i}" title="${s.name}"><span class="dot">${icon(s.icon)}${state === 'locked' ? '<i class="badge-lock">🔒</i>' : state === 'done' ? '<i class="badge-done">✓</i>' : ''}</span><span class="lbl">${i + 1}. ${s.name}</span></li>`;
     }).join('<li class="path" aria-hidden="true"></li>');
   }
   $('#levels').addEventListener('click', e => {
@@ -211,11 +212,11 @@ export async function startEditor(app) {
       P.innerHTML = `
         <button class="btn green wide" data-act="replay">↺ Start over the preview</button>
         <h4>Share</h4>
-        <button class="btn primary wide" data-act="link">🔗 Copy share link</button>
+        <button class="btn primary wide" data-act="link">${icon('send', 'btn-ico')} Copy share link</button>
         <div class="linkbox hidden" id="linkbox"><input readonly id="linkInput"><a class="btn small" id="linkOpen" target="_blank" rel="noopener">Open</a></div>
         <h4>Video</h4>
         <div class="chips" id="aspects"><button class="chip on" data-asp="portrait">9:16</button><button class="chip" data-asp="square">1:1</button><button class="chip" data-asp="landscape">16:9</button></div>
-        <button class="btn wide" data-act="video">🎬 Export video</button>
+        <button class="btn wide" data-act="video">${icon('video', 'btn-ico')} Export video</button>
         <p class="note">The video plays the envelope opening, then pulls every charm — music, lights, snow and sparkle.</p>`;
     }
     P.querySelectorAll('.st').forEach(b => b.addEventListener('dragstart', e => { e.dataTransfer.setData('text/sticker', b.dataset.st); e.dataTransfer.effectAllowed = 'copy'; }));
@@ -260,7 +261,7 @@ export async function startEditor(app) {
   function roleItem(page, role) {
     let it = card.pages[page].find(i => i.k === 'tx' && i.role === role);
     if (!it) {
-      const pos = { title: [0.5, 0.47, 0.15], msg: [0.5, 0.42, 0.065], sign: [0.64, 0.66, 0.07] }[role];
+      const pos = { title: [0.5, 0.47, 0.15], msg: [0.5, 0.42, 0.08], sign: [0.64, 0.66, 0.07] }[role];
       it = { id: uid(), k: 'tx', role, x: pos[0], y: pos[1], s: pos[2], r: 0, tx: '', f: ROLE_FONT[role], c: inkFor(card.tpl, card.pal, page) };
       card.pages[page].push(it);
     }
@@ -438,7 +439,7 @@ export async function startEditor(app) {
     const sizes = { portrait: [720, 1280], square: [1080, 1080], landscape: [1280, 720] };
     const [w, h] = sizes[asp];
     const bg = document.createElement('div'); bg.className = 'modal-bg';
-    bg.innerHTML = `<div class="modal"><h2>🎬 Recording…</h2><p>Stay on this page until it finishes (about 15 seconds).</p>
+    bg.innerHTML = `<div class="modal"><h2>${icon('video', 'h-ico')} Recording…</h2><p>Stay on this page until it finishes (about 15 seconds).</p>
       <div class="rec-stage" style="aspect-ratio:${w}/${h};width:${h > w ? 'min(100%,250px)' : '100%'}"></div>
       <div class="progress"><i></i></div><div class="actions"><button class="btn" data-m="close">Cancel</button></div></div>`;
     document.body.appendChild(bg);

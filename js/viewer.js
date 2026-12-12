@@ -49,6 +49,8 @@ export function charmHandler() {
     if (id === 'music') { if (on) musicBox.play('jingle'); else musicBox.stop(); }
   };
 }
+// Paper sounds: the envelope opening, then the card opening
+export function bindPaperSounds(scene) { scene.onEnvelope = () => musicBox.sfx('envelope'); scene.onCardOpen = () => musicBox.sfx('cardOpen'); }
 // When the card opens everything is on — start the music too
 export function autoFxHandler() { return () => musicBox.play('jingle'); }
 
@@ -74,6 +76,7 @@ export async function mountViewer(card) {
   scene.onCharm = charmHandler();
   scene.onTap = tapHandler();
   scene.onAutoFx = autoFxHandler();
+  bindPaperSounds(scene);
   scene.onHold = () => { hint.textContent = 'Tap the card to open it 💌'; hint.style.opacity = 1; };
   window.__viewerScene = scene; // handy for debugging
   setTimeout(() => { $('.loading').style.opacity = 0; setTimeout(() => $('.loading').remove(), 500); }, 250);

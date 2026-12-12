@@ -1,7 +1,7 @@
 // Video export: the whole opening plays by itself — envelope, card, lights, snow, music, and a few pop-ups reacting.
 import { CardScene, SEQ_END } from './scene3d.js';
 import { musicBox } from './music.js';
-import { charmHandler, tapHandler, autoFxHandler } from './viewer.js';
+import { charmHandler, tapHandler, autoFxHandler, bindPaperSounds } from './viewer.js';
 
 export function recordingSupported() {
   return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
@@ -17,7 +17,7 @@ export async function recordCard(card, { width, height, container, onProgress, s
   const scene = new CardScene(canvas, { mode: 'viewer', fixedSize: [width, height], pixelRatio: 1, maxDt: 0.25, waitBeforeOpen: false });
   canvas.style.width = '100%'; canvas.style.height = '100%';
   await scene.setCard(card);
-  scene.onCharm = charmHandler(); scene.onTap = tapHandler(); scene.onAutoFx = autoFxHandler();
+  scene.onCharm = charmHandler(); scene.onTap = tapHandler(); scene.onAutoFx = autoFxHandler(); bindPaperSounds(scene);
 
   const tracks = [...canvas.captureStream(30).getVideoTracks()];
   const audio = musicBox.streamDestination();
