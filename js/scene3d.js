@@ -5,7 +5,7 @@ import { PAGE_W, PAGE_H, PALETTES, SEAL_COLORS, ENV_COLORS } from './data.js';
 import { CHARMS, REACTIONS } from './stickers.js';
 import {
   makeCanvas, renderPage, renderCardBack, renderEnvFront, renderEnvLining, renderEnvFlap, renderSeal,
-  renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, starPath2D, shapeOutline, fontCSS, itemSize,
+  renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, STAMP, starPath2D, shapeOutline, fontCSS, itemSize,
 } from './render2d.js';
 
 const CW = 1.6, CD = 1.2, T = 0.012;           // card width, depth (height), thickness
@@ -122,15 +122,15 @@ export class CardScene {
 
     const sc = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
-    sc.add(new THREE.HemisphereLight(0xfff3e4, 0x9a7a6a, 1.55));
-    const key = new THREE.DirectionalLight(0xfff1de, 1.55);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0xd9d0c8, 1.6));
+    const key = new THREE.DirectionalLight(0xffffff, 1.55);
     key.position.set(-1.3, 3.2, 2.6); key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: 0.5, far: 10 });
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015; key.shadow.radius = 4;
     sc.add(key);
-    const fill = new THREE.DirectionalLight(0xffd9b8, 0.35); fill.position.set(2, 1.2, 2); sc.add(fill);
-    const front = new THREE.DirectionalLight(0xfff4e8, 0.6); front.position.set(0, 1.2, 4); sc.add(front);
+    const fill = new THREE.DirectionalLight(0xfff6ee, 0.3); fill.position.set(2, 1.2, 2); sc.add(fill);
+    const front = new THREE.DirectionalLight(0xffffff, 0.6); front.position.set(0, 1.2, 4); sc.add(front);
 
     const ground = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.32, color: 0x2a1408, depthWrite: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; ground.renderOrder = -1; sc.add(ground);
@@ -270,6 +270,18 @@ export class CardScene {
     backSide.rotation.y = Math.PI; backSide.position.z = -0.047; env.add(backSide);
     const front = new THREE.Mesh(new THREE.PlaneGeometry(E_W, E_H), new THREE.MeshStandardMaterial({ map: tx.envFront, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide }));
     front.position.z = 0.04; front.castShadow = true; front.receiveShadow = true; env.add(front);
+    // shimmering light sweeping across the gold-foil stamp
+    const sheenTex = simpleTex((x, w, h) => {
+      const g = x.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, 'rgba(255,240,200,0)'); g.addColorStop(0.42, 'rgba(255,240,200,0)'); g.addColorStop(0.5, 'rgba(255,248,225,0.85)'); g.addColorStop(0.58, 'rgba(255,240,200,0)'); g.addColorStop(1, 'rgba(255,240,200,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+    }, 256, 8);
+    sheenTex.wrapS = THREE.RepeatWrapping; sheenTex.repeat.set(0.5, 1);
+    const sw = STAMP.w / ENV_TEX_W * E_W * 0.84, sh = STAMP.h / ENV_TEX_H * E_H * 0.86;
+    this.sheen = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: sheenTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 }));
+    this.sheen.geometry.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 0) a[i] = v + a[i + 1] * 0.35; });
+    this.sheen.position.set((STAMP.x - 0.5) * E_W, (0.5 - STAMP.y) * E_H, 0.0412); this.sheen.rotation.z = -STAMP.rot;
+    env.add(this.sheen);
 
     const flap = this.envFlap = new THREE.Group(); flap.position.set(0, E_H / 2, 0.046); env.add(flap);
     const fg = new THREE.PlaneGeometry(E_W, FH); fg.translate(0, -FH / 2, 0);
@@ -721,6 +733,7 @@ export class CardScene {
   }
 
   animateFx(t, dt) {
+    if (this.sheen) this.sheen.material.map.offset.x = ((t * 0.35) % 1.6) - 0.3;
     if (this.flash) { const a = t - this.flashT; this.flash.material.opacity = a < 1 ? 0.9 * Math.exp(-a * 3) : 0; this.flash.scale.setScalar(0.3 + 0.9 * Math.min(1, a * 3)); this.flash.visible = a < 1; }
     for (const p of this.particles) {
       if (p.life <= 0) continue;

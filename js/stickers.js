@@ -330,7 +330,27 @@ export const CHARMS = [
   { id: 'sparkle', st: 'star', label: 'Sparkle' },
 ];
 
+// Gold-foil touch on every sticker: gold parts become metallic foil, plus a couple of foil sparkles
+const FOIL_DEF = `<linearGradient id="foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8752a"/><stop offset=".2" stop-color="#f6dd8a"/><stop offset=".36" stop-color="#c8963a"/><stop offset=".52" stop-color="#fff1bf"/><stop offset=".66" stop-color="#d4a548"/><stop offset=".84" stop-color="#9a6a22"/><stop offset="1" stop-color="#eccb6c"/></linearGradient>`;
+const NO_FOIL_FILL = ['lantern', 'candles', 'bulb'];
+const SPARKS = { // [x, y, size] in each sticker's own units; default = top-right + left
+  santa: [[206, 40, 13], [24, 150, 9]], snowman: [[200, 40, 13], [26, 170, 9]], wreath: [[206, 26, 13], [22, 210, 9]],
+  globe: [[206, 22, 13], [20, 60, 9]], bell: [[214, 120, 12], [22, 70, 9]], mittens: [[222, 22, 13], [20, 196, 9]],
+  penguin: [[208, 150, 12], [22, 92, 9]], house: [[210, 24, 13], [22, 70, 9]], sleigh: [[228, 40, 13], [22, 70, 9]],
+  tree: [[190, 34, 13], [30, 120, 9]], reindeer: [[212, 150, 12], [20, 128, 9]], gingerbread: [[196, 40, 12], [20, 190, 9]],
+  gifts: [[222, 30, 13], [24, 70, 9]], candy: [[150, 40, 13], [26, 150, 9]], cocoa: [[214, 60, 12], [22, 40, 9]],
+  ornament: [[166, 60, 13], [22, 210, 9]], star: [[206, 26, 13], [18, 50, 9]], snowflake: [[206, 20, 13], [20, 200, 9]],
+  cat: [[190, 120, 12], [24, 80, 9]], polarbear: [[214, 150, 12], [20, 130, 9]], lamp: [[134, 110, 12], [18, 70, 9]],
+  pinetrees: [[236, 40, 13], [18, 90, 9]], candles: [[212, 60, 12], [18, 80, 9]], lantern: [[156, 110, 12], [16, 140, 9]],
+  poinsettia: [[214, 30, 13], [18, 160, 9]], fence: [[246, 40, 12], [14, 30, 9]], mailbox: [[190, 150, 12], [18, 110, 9]],
+  bulb: [[136, 40, 12], [14, 150, 9]],
+};
+const spark = (x, y, s) => `<path d="M${x} ${y - s} Q${x + s * 0.2} ${y - s * 0.2} ${x + s} ${y} Q${x + s * 0.2} ${y + s * 0.2} ${x} ${y + s} Q${x - s * 0.2} ${y + s * 0.2} ${x - s} ${y} Q${x - s * 0.2} ${y - s * 0.2} ${x} ${y - s} Z" fill="url(#foil)" stroke="#7a5418" stroke-width="1.6" stroke-linejoin="round"/>`;
+
 export function stickerSVG(id) {
   const s = STICKERS[id];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s.w} ${s.h}" width="${s.w * 4}" height="${s.h * 4}">${s.body}</svg>`;
+  let body = s.body;
+  if (!NO_FOIL_FILL.includes(id)) body = body.split(`fill="${P.mustard}"`).join('fill="url(#foil)"');
+  const sp = (SPARKS[id] || [[s.w - 16, 22, 12], [18, s.h * 0.45, 8]]).map(([x, y, z]) => spark(x, y, z)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s.w} ${s.h}" width="${s.w * 4}" height="${s.h * 4}"><defs>${FOIL_DEF}</defs>${body}${sp}</svg>`;
 }

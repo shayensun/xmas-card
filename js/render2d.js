@@ -418,6 +418,18 @@ export function renderCardBack(ctx, card) {
 
 // ---------- 信封 ----------
 export const ENV_TEX_W = 1800, ENV_TEX_H = 1360;
+export const STAMP = { x: 0.79, y: 0.62, w: 170, h: 200, rot: 0.06 };
+// metallic gold-foil gradient
+export function foil(ctx, x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  [[0, '#a8752a'], [0.18, '#f6dd8a'], [0.32, '#c8963a'], [0.5, '#fff1bf'], [0.62, '#d4a548'], [0.8, '#9a6a22'], [1, '#eccb6c']].forEach(([o, c]) => g.addColorStop(o, c));
+  return g;
+}
+function foilSpeckle(ctx, x, y, w, h) {
+  const r = rng(77); ctx.save(); ctx.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < 160; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(120,80,20,0.25)'; ctx.fillRect(x + r() * w, y + r() * h, 1.5, 1.5); }
+  ctx.restore();
+}
 export const FLAP_RATIO = 0.58; // 封口三角高度 / 信封高度
 
 function envPaper(ctx, w, h, color, seed) {
@@ -453,18 +465,28 @@ export function renderEnvFront(ctx, card) {
     ctx.beginPath(); ctx.moveTo(w * 0.19, h * 0.81); ctx.lineTo(w * 0.72, h * 0.81); ctx.stroke(); ctx.setLineDash([]);
   }
   if (card.env.from) { ctx.font = `66px ${fontCSS('hand')}`; ctx.textAlign = 'right'; ctx.fillText('From: ' + card.env.from, w * 0.84, h * 0.91); }
-  // 邮票
-  const sx = w * 0.79, sy = h * 0.62, sw = 170, sh = 200;
-  ctx.save(); ctx.translate(sx, sy); ctx.rotate(0.06);
-  ctx.fillStyle = '#fffdf6'; ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 10;
+  // Stamp with gold-foil detailing
+  const sx = w * STAMP.x, sy = h * STAMP.y, sw = STAMP.w, sh = STAMP.h;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(STAMP.rot);
+  ctx.fillStyle = '#fffaf0'; ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
   ctx.beginPath(); ctx.rect(-sw / 2, -sh / 2, sw, sh); ctx.fill(); ctx.shadowColor = 'transparent';
-  ctx.fillStyle = col; // 齿孔
+  ctx.fillStyle = col; // perforations
   for (let i = 0; i <= 8; i++) { const x = -sw / 2 + i * sw / 8; ctx.beginPath(); ctx.arc(x, -sh / 2, 7, 0, 7); ctx.arc(x, sh / 2, 7, 0, 7); ctx.fill(); }
   for (let i = 0; i <= 9; i++) { const y = -sh / 2 + i * sh / 9; ctx.beginPath(); ctx.arc(-sw / 2, y, 7, 0, 7); ctx.arc(sw / 2, y, 7, 0, 7); ctx.fill(); }
-  const sc = stickerCache.tree;
-  ctx.fillStyle = '#e9f2ea'; ctx.fillRect(-sw / 2 + 16, -sh / 2 + 16, sw - 32, sh - 32);
-  if (sc) ctx.drawImage(sc.img, -48, -68, 96, 115);
-  ctx.fillStyle = '#a83a35'; ctx.font = `bold 26px ${fontCSS('round')}`; ctx.textAlign = 'center'; ctx.fillText('2026', 0, 72);
+  const ix = -sw / 2 + 14, iy = -sh / 2 + 14, iw = sw - 28, ih = sh - 28;
+  ctx.fillStyle = '#9c3c37'; ctx.fillRect(ix, iy, iw, ih);
+  const fg = foil(ctx, ix, iy, ix + iw, iy + ih);
+  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(ix + 6, iy + 6, iw - 12, ih - 12);
+  ctx.lineWidth = 1.5; ctx.strokeRect(ix + 12, iy + 12, iw - 24, ih - 24);
+  // foil tree
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(30, -16); ctx.lineTo(16, -16); ctx.lineTo(40, 20); ctx.lineTo(20, 20); ctx.lineTo(48, 52);
+  ctx.lineTo(-48, 52); ctx.lineTo(-20, 20); ctx.lineTo(-40, 20); ctx.lineTo(-16, -16); ctx.lineTo(-30, -16); ctx.closePath(); ctx.fill();
+  ctx.fillRect(-8, 52, 16, 12);
+  starPath2D(ctx, 0, -66, 13, 5.5); ctx.fill();
+  ctx.fillStyle = '#9c3c37'; for (const [x, y] of [[-12, 4], [14, -4], [-20, 38], [18, 34], [0, 22]]) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
+  ctx.fillStyle = fg; ctx.font = `600 22px ${fontCSS('round')}`; ctx.textAlign = 'center'; ctx.fillText('2026', 0, 82);
+  foilSpeckle(ctx, ix, iy, iw, ih);
   ctx.restore();
   // 邮戳
   ctx.save(); ctx.translate(sx - 150, sy - 20); ctx.rotate(-0.25);

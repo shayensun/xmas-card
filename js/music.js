@@ -141,13 +141,12 @@ export class MusicBox {
     const ctx = this.ensure(); if (!ctx) return;
     const t = ctx.currentTime + 0.01;
     if (kind === 'envelope') {
-      // wax seal cracks → flap rustles open → card slides out → card lands
-      this.noise(t + 0.22, 0.06, { type: 'highpass', f0: 1800, vol: 0.5, attack: 0.002 }); this.thump(t + 0.22, 180, 0.22, 0.08);
-      this.noise(t + 0.28, 0.05, { type: 'highpass', f0: 2600, vol: 0.3, attack: 0.002 });
-      this.noise(t + 0.35, 0.95, { f0: 1500, f1: 3200, q: 0.6, vol: 0.12, attack: 0.08, flutter: 9 });
-      this.noise(t + 1.25, 1.1, { f0: 700, f1: 2600, q: 0.9, vol: 0.13, attack: 0.25 });
-      this.noise(t + 2.5, 1.6, { f0: 2400, f1: 500, q: 0.7, vol: 0.09, attack: 0.3 });
-      this.thump(t + 4.15, 110, 0.2, 0.14); this.noise(t + 4.15, 0.12, { f0: 900, vol: 0.12, attack: 0.004 });
+      // only the wax seal: a crisp "crack" (ka-cha) as it snaps in two
+      const c = t + 0.22;
+      this.noise(c, 0.035, { type: 'highpass', f0: 2500, vol: 0.7, attack: 0.001 });
+      this.noise(c + 0.045, 0.05, { type: 'bandpass', f0: 3400, q: 1.2, vol: 0.55, attack: 0.001 });
+      this.noise(c + 0.1, 0.09, { type: 'highpass', f0: 1800, f1: 4200, vol: 0.45, attack: 0.002 });
+      this.thump(c, 260, 0.28, 0.05); this.thump(c + 0.1, 190, 0.18, 0.06);
       return;
     }
     if (kind === 'cardOpen') {
