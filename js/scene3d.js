@@ -444,9 +444,9 @@ export class CardScene {
       this.flash.position.copy(top); this.flashT = this.time;
       this.burst('stars', top, 10); if (st === 'globe') this.burst('snow', top, 10);
     } else {
-      this.burst(re === 'ring' ? 'notes' : re === 'confetti' ? 'confetti' : re === 'stars' ? 'stars' : 'hearts', top, 12);
+      this.burst(re === 'ring' ? 'notes' : re === 'snow' ? 'snow' : re === 'confetti' ? 'confetti' : re === 'stars' ? 'stars' : 'hearts', top, 12);
     }
-    return { st, sound: re === 'glow' ? 'chime' : re === 'ring' ? 'jingle' : re === 'wiggle' || re === 'wave' ? 'wobble' : 'boing' };
+    return { st, sound: re === 'glow' || re === 'snow' ? 'chime' : re === 'ring' ? 'jingle' : re === 'wiggle' || re === 'wave' ? 'wobble' : 'boing' };
   }
   autoReact(n) { const gs = this.pops.children.filter(g => g.userData.front); if (gs.length) { const r = this.reactPop(gs[n % gs.length]); this.onTap && this.onTap(r); } }
 

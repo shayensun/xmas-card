@@ -250,69 +250,62 @@ export const STICKERS = {
     `<circle cx="75" cy="146" r="20" fill="none" stroke="${O}" stroke-width="16"/><circle cx="75" cy="146" r="20" fill="none" stroke="${P.green}" stroke-width="8"/>` +
     bow(75, 164, 0.42) },
 
-  fox: { name: 'Scarf Fox', w: 230, h: 250, body:
-    `<path d="M150 214 Q214 214 210 150 Q206 112 176 120 Q196 150 176 180 Q164 196 140 196 Z" ${f(P.orange)}/><path d="M196 138 Q212 150 208 170 Q196 160 186 160 Z" fill="${P.cream}"/>` +
-    `<ellipse cx="104" cy="182" rx="56" ry="52" ${f(P.orange)}/><ellipse cx="104" cy="192" rx="30" ry="34" fill="${P.cream}"/>` +
-    `<ellipse cx="80" cy="232" rx="20" ry="11" ${f(P.brown2)}/><ellipse cx="128" cy="232" rx="20" ry="11" ${f(P.brown2)}/>` +
-    `<path d="M56 74 L48 22 L92 52 Z" ${f(P.orange)}/><path d="M152 74 L160 22 L116 52 Z" ${f(P.orange)}/><path d="M54 50 L50 28 L70 42 Z M154 50 L158 28 L138 42 Z" fill="${P.brown2}"/>` +
-    `<path d="M104 46 Q160 46 164 96 Q166 128 132 140 L104 150 L76 140 Q42 128 44 96 Q48 46 104 46 Z" ${f(P.orange)}/>` +
-    `<path d="M104 150 L76 140 Q62 132 58 116 Q84 118 104 104 Q124 118 150 116 Q146 132 132 140 Z" fill="${P.cream}"/>` +
-    happy(104, 100, 22) + blush(104, 116, 36) + `<ellipse cx="104" cy="122" rx="7" ry="5" fill="${O}"/>` + smile(104, 130, 0.7) +
-    `<path d="M50 150 Q104 172 158 150 L160 168 Q104 190 48 168 Z" ${f(P.green)}/><path d="${wave(56, 152, 160, 4, 6)}" ${ln(3.5, P.cream)}/>` +
-    `<path d="M136 166 L144 208 L162 204 L152 162 Z" ${f(P.green)}/><path d="M140 182 L156 179" ${ln(3.5, P.cream)}/>` },
+  pinetrees: { name: 'Snowy Pines', w: 250, h: 230, body: (() => {
+    const tree = (cx, base, h, w) => `<rect x="${cx - 7}" y="${base - 4}" width="14" height="18" ${f(P.brown2, 4)}/>` +
+      [0, 1, 2].map(i => { const top = base - h + i * h * 0.28, bw = w * (0.55 + i * 0.22); return `<path d="M${cx} ${top} L${cx + bw / 2} ${top + h * 0.42} Q${cx} ${top + h * 0.5} ${cx - bw / 2} ${top + h * 0.42} Z" ${f(i === 2 ? P.green2 : P.green)}/><path d="M${cx - bw * 0.32} ${top + h * 0.36} Q${cx} ${top + h * 0.3} ${cx + bw * 0.32} ${top + h * 0.36}" ${ln(5, P.cream)}/>`; }).reverse().join('') +
+      `<path d="M${cx - 8} ${base - h + 8} Q${cx} ${base - h - 4} ${cx + 8} ${base - h + 8}" ${f(P.cream, 3.5)}/>`;
+    return tree(66, 200, 140, 90) + tree(184, 200, 120, 80) + tree(125, 206, 186, 116) +
+      blob(fluff(20, 230, 212, 14), P.cream);
+  })() },
 
-  bunny: { name: 'Snow Bunny', w: 220, h: 260, body:
-    `<path d="M80 96 Q56 46 70 12 Q94 18 98 80 Z" ${f(P.cream)}/><path d="M140 96 Q164 46 150 12 Q126 18 122 80 Z" ${f(P.cream)}/>` +
-    `<path d="M80 84 Q66 48 74 24 Q88 30 90 76 Z M140 84 Q154 48 146 24 Q132 30 130 76 Z" fill="${P.pink}"/>` +
-    `<ellipse cx="110" cy="198" rx="58" ry="52" ${f(P.cream)}/>` +
-    `<ellipse cx="82" cy="246" rx="22" ry="11" ${f(P.cream)}/><ellipse cx="138" cy="246" rx="22" ry="11" ${f(P.cream)}/>` +
-    `<ellipse cx="110" cy="124" rx="54" ry="46" ${f(P.cream)}/>` +
-    happy(110, 122, 20) + blush(110, 136, 33) + `<path d="M104 134 L116 134 L110 140 Z" fill="${P.pink}" stroke="${O}" stroke-width="2.4"/>` + smile(110, 146, 0.7) +
-    `<path d="M62 162 Q110 182 158 162 L160 178 Q110 198 60 178 Z" ${f(P.red)}/>` + [[78, 172], [96, 178], [116, 179], [136, 176], [152, 170]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="${P.cream}"/>`).join('') +
-    `<path d="M64 176 L56 214 L74 218 L80 180 Z" ${f(P.red)}/>` + holly(140, 70, 0.45) },
+  candles: { name: 'Candle Trio', w: 230, h: 250, body: (() => {
+    const flame = (cx, y) => `<path d="M${cx} ${y - 30} Q${cx + 14} ${y - 12} ${cx + 9} ${y - 2} Q${cx} ${y + 6} ${cx - 9} ${y - 2} Q${cx - 14} ${y - 12} ${cx} ${y - 30} Z" ${f(P.mustard, 4)}/><path d="M${cx} ${y - 18} Q${cx + 5} ${y - 8} ${cx} ${y - 4} Q${cx - 5} ${y - 8} ${cx} ${y - 18} Z" fill="${P.orange}"/><path d="M${cx} ${y} V${y + 8}" ${ln(3)}/>`;
+    const candle = (x, top, w, fill, stripes) => `<rect x="${x}" y="${top}" width="${w}" height="${204 - top}" rx="6" ${f(fill)}/>` +
+      (stripes ? `<path d="M${x + 4} ${top + 30} L${x + w - 4} ${top + 14} M${x + 4} ${top + 62} L${x + w - 4} ${top + 46} M${x + 4} ${top + 94} L${x + w - 4} ${top + 78}" ${ln(7, P.red)}/>` : '') +
+      `<path d="M${x} ${top + 4} Q${x + w * 0.2} ${top + 22} ${x + w * 0.35} ${top + 6} Q${x + w * 0.55} ${top + 28} ${x + w * 0.7} ${top + 6} Q${x + w * 0.85} ${top + 18} ${x + w} ${top + 4}" ${f(P.cream, 3.5)}/>` + flame(x + w / 2, top - 4);
+    return candle(30, 110, 44, P.red, false) + candle(150, 96, 44, P.green, false) + candle(88, 64, 54, P.cream, true) +
+      `<ellipse cx="115" cy="210" rx="104" ry="22" ${f(P.mustard)}/><ellipse cx="115" cy="204" rx="86" ry="12" fill="${P.mustard2}"/>` +
+      holly(56, 222, 0.55) + holly(174, 222, 0.55);
+  })() },
 
-  elf: { name: 'Little Elf', w: 230, h: 260, body:
-    `<path d="M88 214 V244 M140 214 V244" ${ln(22)}/><path d="M88 214 V244 M140 214 V244" ${ln(14, P.cream)}/><path d="M88 214 V244 M140 214 V244" fill="none" stroke="${P.red}" stroke-width="14" stroke-dasharray="6 6"/>` +
-    `<path d="M70 244 Q60 236 74 230 L100 232 Q104 246 92 248 Z M158 244 Q168 236 154 230 L128 232 Q124 246 136 248 Z" ${f(P.green2)}/>` +
-    `<path d="M70 150 L160 150 L174 222 L56 222 Z" ${f(P.green)}/><rect x="60" y="190" width="110" height="14" ${f(P.brown2, 4)}/><rect x="104" y="186" width="22" height="22" rx="3" ${f(P.mustard, 4)}/>` +
-    `<path d="M62 150 L80 166 L96 150 L114 166 L132 150 L150 166 L168 150 L158 140 L72 140 Z" ${f(P.red)}/>` +
-    `<path d="M50 104 L28 90 L58 84 Z M180 104 L202 90 L172 84 Z" ${f(P.skin)}/>` +
-    `<ellipse cx="115" cy="104" rx="54" ry="44" ${f(P.skin)}/>` +
-    happy(115, 104, 20) + blush(115, 118, 33) + `<circle cx="115" cy="114" r="5" fill="${P.pink}"/>` + mouth(115, 124, 0.8) +
-    `<path d="M60 80 Q64 20 120 16 Q160 16 196 40 Q170 44 166 78 Z" ${f(P.green)}/><circle cx="200" cy="42" r="12" ${f(P.mustard)}/>` +
-    blob(fluff(58, 170, 80, 11), P.red) },
+  lantern: { name: 'Glow Lantern', w: 170, h: 260, body:
+    `<path d="M85 34 Q60 34 62 14 Q85 -2 108 14 Q110 34 85 34" ${ln(6, P.green2)}/>` +
+    `<path d="M30 74 L140 74 L85 34 Z" ${f(P.green2)}/><path d="M36 72 Q52 52 85 38 Q118 52 134 72 Q122 80 110 72 Q98 82 85 72 Q72 82 60 72 Q48 80 36 72 Z" ${f(P.cream, 3.5)}/>` +
+    `<rect x="40" y="76" width="90" height="140" rx="8" ${f(P.mustard)}/>` +
+    `<rect x="70" y="150" width="30" height="50" rx="4" ${f(P.cream, 4)}/><path d="M85 112 Q97 128 93 140 Q85 148 77 140 Q73 128 85 112 Z" ${f(P.orange, 3.5)}/><path d="M85 140 V150" ${ln(3)}/>` +
+    `<path d="M40 112 H130 M40 180 H130 M85 76 V112 M85 200 V216" ${ln(6, P.green2)}/><rect x="40" y="76" width="90" height="140" rx="8" ${ln()}/>` +
+    `<path d="M54 90 Q52 120 56 150" ${ln(7, '#fbe3a1')}/>` +
+    `<rect x="32" y="214" width="106" height="22" rx="8" ${f(P.green2)}/>` + bow(85, 214, 0.6) + blob(fluff(26, 144, 240, 10), P.cream) },
 
-  nutcracker: { name: 'Nutcracker', w: 180, h: 270, body:
-    `<rect x="60" y="214" width="26" height="40" ${f(P.gray)}/><rect x="94" y="214" width="26" height="40" ${f(P.gray)}/><rect x="56" y="246" width="34" height="16" rx="6" ${f(O)}/><rect x="90" y="246" width="34" height="16" rx="6" ${f(O)}/>` +
-    `<path d="M40 150 V196" ${ln(26)}/><path d="M40 150 V196" ${ln(16, P.red)}/><path d="M140 150 V196" ${ln(26)}/><path d="M140 150 V196" ${ln(16, P.red)}/><circle cx="40" cy="204" r="10" ${f(P.cream, 4)}/><circle cx="140" cy="204" r="10" ${f(P.cream, 4)}/>` +
-    `<rect x="52" y="136" width="76" height="86" rx="10" ${f(P.red)}/><path d="M90 136 V222" ${ln(4, P.mustard)}/>` + [156, 176, 196].map(y => `<circle cx="78" cy="${y}" r="4" fill="${P.mustard}"/><circle cx="102" cy="${y}" r="4" fill="${P.mustard}"/>`).join('') +
-    `<rect x="48" y="132" width="84" height="12" rx="4" ${f(P.mustard, 4)}/>` +
-    `<rect x="58" y="80" width="64" height="58" rx="10" ${f(P.skin)}/>` +
-    happy(90, 98, 14) + blush(90, 110, 22) + `<path d="M74 118 Q90 110 106 118 Q98 126 90 122 Q82 126 74 118 Z" ${f(P.cream, 3)}/><circle cx="90" cy="112" r="5" fill="${P.pink}"/>` +
-    `<rect x="54" y="20" width="72" height="66" rx="6" ${f(P.gray)}/><rect x="52" y="72" width="76" height="14" ${f(P.mustard, 4)}/><path d="${star(90, 46, 12, 5)}" fill="${P.mustard}"/>` +
-    `<path d="M108 20 Q112 2 128 6 Q120 14 118 24 Z" ${f(P.red, 4)}/>` },
+  poinsettia: { name: 'Poinsettia Pot', w: 230, h: 240, body: (() => {
+    const leaf = (a, len, w, col) => `<path d="M115 100 Q${115 - w} ${100 - len * 0.5} 115 ${100 - len} Q${115 + w} ${100 - len * 0.5} 115 100 Z" transform="rotate(${a} 115 100)" ${f(col)}/>`;
+    let s = '';
+    for (let i = 0; i < 5; i++) s += leaf(i * 72 + 36, 92, 26, P.green);
+    for (let i = 0; i < 6; i++) s += leaf(i * 60, 76, 26, i % 2 ? P.red : P.red2);
+    for (let i = 0; i < 6; i++) s += `<path d="M115 100 L115 ${100 - 52}" transform="rotate(${i * 60} 115 100)" ${ln(2.4, '#9c3a34')}/>`;
+    return s + [[-8, -4], [6, -8], [8, 6], [-6, 8], [0, 0]].map(([dx, dy]) => `<circle cx="${115 + dx}" cy="${100 + dy}" r="5" ${f(P.mustard, 2.5)}/>`).join('') +
+      `<path d="M62 164 L168 164 L156 234 L74 234 Z" ${f(P.red)}/><rect x="54" y="154" width="122" height="24" rx="6" ${f(P.red2)}/><path d="${wave(70, 160, 198, 6, 5)}" ${ln(5, P.cream)}/>` + flake(115, 216, 9, P.cream, 3);
+  })() },
 
-  cardinal: { name: 'Red Cardinal', w: 240, h: 210, body:
-    `<path d="M10 176 Q120 160 230 184" ${ln(16)}/><path d="M10 176 Q120 160 230 184" ${ln(9, P.brown)}/>` +
-    `<path d="M40 172 L26 152 M70 168 L60 146 M170 172 L184 150 M200 176 L214 158" ${ln(6, P.green2)}/>` + [[52, 160], [190, 162], [178, 172]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" ${f(P.red, 3)}/>`).join('') +
-    `<path d="M80 150 Q30 158 26 120 Q50 132 72 124 Z" ${f(P.red2)}/>` +
-    `<path d="M126 30 L150 70 Q180 80 180 120 Q180 170 122 170 Q72 170 70 126 Q68 84 104 66 Z" ${f(P.red)}/>` +
-    `<path d="M104 118 Q130 104 150 126 Q132 150 104 138 Z" ${f(P.red2, 4)}/>` +
-    `<path d="M140 76 Q172 70 172 96 Q160 108 140 100 Z" fill="${O}"/>` +
-    `<path d="M164 84 L192 92 L164 102 Z" ${f(P.orange, 4)}/>` +
-    `<path d="M140 84 Q146 78 152 84" ${ln(3.4, '#fff')}/><ellipse cx="150" cy="104" rx="6" ry="4" fill="${P.blush}"/>` +
-    `<path d="M108 170 L104 182 M124 170 L128 182" ${ln(4)}/>` },
+  fence: { name: 'Lit-up Fence', w: 260, h: 210, body: (() => {
+    const xs = [22, 70, 118, 166, 214];
+    return `<rect x="10" y="104" width="240" height="18" rx="4" ${f(P.cream)}/><rect x="10" y="150" width="240" height="18" rx="4" ${f(P.cream)}/>` +
+      xs.map(x => `<path d="M${x} 190 V64 L${x + 12} 46 L${x + 24} 64 V190 Z" ${f(P.cream)}/><path d="M${x - 2} 64 Q${x + 12} 40 ${x + 26} 64 Q${x + 18} 70 ${x + 12} 64 Q${x + 6} 70 ${x - 2} 64 Z" ${f('#fff', 3.5)}/>`).join('') +
+      `<path d="M10 92 Q46 120 82 92 Q118 120 154 92 Q190 120 226 92 Q240 104 250 96" ${ln(3.5)}/>` +
+      [[24, 101, P.red], [46, 110, P.mustard], [68, 101, P.blue], [96, 101, P.green], [118, 110, P.red], [140, 101, P.mustard], [168, 101, P.blue], [190, 110, P.green], [212, 101, P.red], [238, 101, P.mustard]].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y + 8}" rx="6" ry="8" ${f(c, 3)}/>`).join('') +
+      blob(fluff(4, 256, 192, 14), P.cream) + holly(118, 132, 0.45);
+  })() },
 
-  bear: { name: 'Sweater Bear', w: 230, h: 250, body:
-    `<ellipse cx="80" cy="236" rx="24" ry="12" ${f(P.brown)}/><ellipse cx="150" cy="236" rx="24" ry="12" ${f(P.brown)}/>` +
-    `<path d="M174 160 Q204 136 200 108" ${ln(30)}/><path d="M174 160 Q204 136 200 108" ${ln(20, P.green)}/><circle cx="200" cy="100" r="14" ${f(P.brown)}/>` +
-    `<path d="M56 162 Q34 184 44 204" ${ln(30)}/><path d="M56 162 Q34 184 44 204" ${ln(20, P.green)}/><circle cx="46" cy="210" r="13" ${f(P.brown)}/>` +
-    `<path d="M60 150 Q115 136 170 150 L178 228 Q115 240 52 228 Z" ${f(P.green)}/>` +
-    `<path d="${wave(58, 172, 178, 6, 6)}" ${ln(5, P.cream)}/>` + flake(115, 206, 15, P.cream, 4) +
-    `<path d="M60 150 Q115 136 170 150" ${ln(12, P.red)}/>` +
-    `<circle cx="66" cy="58" r="20" ${f(P.brown)}/><circle cx="164" cy="58" r="20" ${f(P.brown)}/><circle cx="66" cy="58" r="9" fill="${P.pink}"/><circle cx="164" cy="58" r="9" fill="${P.pink}"/>` +
-    `<ellipse cx="115" cy="98" rx="60" ry="52" ${f(P.brown)}/><ellipse cx="115" cy="118" rx="24" ry="17" fill="${P.cream}"/>` +
-    happy(115, 94, 22) + blush(115, 110, 36) + `<ellipse cx="115" cy="112" rx="8" ry="6" fill="${O}"/>` + smile(115, 122, 0.8) },
+  mailbox: { name: 'Santa Mailbox', w: 205, h: 260, body:
+    `<rect x="84" y="140" width="22" height="100" ${f(P.brown2)}/>` +
+    `<path d="M30 140 V84 Q30 40 95 40 Q160 40 160 84 V140 Z" ${f(P.red)}/>` +
+    `<path d="M30 84 Q30 40 95 40 Q160 40 160 84" ${ln(6, P.red2)}/>` +
+    `<path d="M26 74 Q34 30 95 30 Q156 30 164 74 Q150 82 140 72 Q128 84 116 72 Q104 84 92 72 Q80 84 68 72 Q56 84 44 72 Q34 80 26 74 Z" ${f(P.cream)}/>` +
+    `<rect x="58" y="94" width="74" height="12" rx="6" ${f(P.red2, 4)}/>` +
+    `<g transform="rotate(-10 92 86)"><rect x="66" y="66" width="56" height="38" rx="3" ${f(P.cream, 4)}/><path d="M66 68 L94 88 L122 68" ${ln(3.5)}/><path d="M94 96 C88 90 84 96 89 100 L94 104 L99 100 C104 96 100 90 94 96 Z" fill="${P.red}"/></g>` +
+    flake(95, 124, 11, P.cream, 3.5) +
+    `<path d="M160 100 H176 V60 H196 V76 H176" ${f(P.mustard, 4)}/>` +
+    blob(fluff(40, 150, 244, 12), P.cream) },
 
   bulb: { name: 'Light Bulb', w: 150, h: 200, body:
     `<path d="M75 8 V30" ${ln(5, P.green2)}/>` +
@@ -323,10 +316,10 @@ export const STICKERS = {
 };
 
 // Stickers that look great standing up in the pop-up scene
-export const POP_FRIENDLY = ['house', 'tree', 'snowman', 'globe', 'santa', 'reindeer', 'penguin', 'polarbear', 'gingerbread', 'sleigh', 'gifts', 'cat', 'lamp', 'candy', 'fox', 'bunny', 'elf', 'nutcracker', 'cardinal', 'bear'];
+export const POP_FRIENDLY = ['house', 'tree', 'snowman', 'globe', 'santa', 'reindeer', 'penguin', 'polarbear', 'gingerbread', 'sleigh', 'gifts', 'cat', 'lamp', 'candy', 'pinetrees', 'candles', 'lantern', 'poinsettia', 'fence', 'mailbox'];
 // How each sticker reacts when tapped in the finished card
 export const REACTIONS = {
-  santa: 'wave', elf: 'wave', nutcracker: 'wiggle', tree: 'glow', house: 'glow', snowman: 'glow', globe: 'glow', lamp: 'wiggle', candy: 'wiggle', bell: 'ring', snowflake: 'snow', mittens: 'hearts',
+  santa: 'wave', tree: 'glow', candles: 'glow', lantern: 'glow', fence: 'glow', pinetrees: 'snow', poinsettia: 'hearts', mailbox: 'confetti', house: 'glow', snowman: 'glow', globe: 'glow', lamp: 'wiggle', candy: 'wiggle', bell: 'ring', snowflake: 'snow', mittens: 'hearts',
   star: 'stars', ornament: 'stars', wreath: 'stars', bulb: 'stars', gifts: 'confetti', sleigh: 'confetti', cocoa: 'hearts',
 };
 // Charms hanging under the card (pull to trigger)
