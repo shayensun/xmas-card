@@ -205,7 +205,7 @@ export async function startEditor(app) {
         <h4>Stickers <small>tap or drag onto the card</small></h4>${stickerGrid(DECOR)}`;
     } else if (s === 'pop') {
       P.innerHTML = `<h4>Pop-ups <small>tap or drag onto the base</small></h4>${stickerGrid(POP_FRIENDLY, true)}
-        <p class="tipbox">✨ <b>Tip:</b> in the finished card, tap the pop-ups for little surprises — the house, snowman, tree and snow globe light up!</p>
+        <p class="tipbox">✨ <b>Tip:</b> in the finished card, tap the pop-ups for little surprises — the house, snowman, tree, snow globe, candles, lantern and fence light up!</p>
         <p class="note">Select a pop-up on the card to flip it or lay it flat.</p>`;
     } else if (s === 'done') {
       P.innerHTML = `
