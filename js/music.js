@@ -4,12 +4,9 @@ const SONGS = {
   // 铃儿响叮当（副歌），C 大调，单位：拍
   jingle: {
     beat: 0.36,
-    // verse ("Dashing through the snow…") + chorus — the whole song (public domain)
-    mel: 'G4 1 E5 1 D5 1 C5 1 G4 3 G4 .5 G4 .5 G4 1 E5 1 D5 1 C5 1 A4 4 A4 1 F5 1 E5 1 D5 1 B4 4 G5 1 G5 1 F5 1 D5 1 E5 4 ' +
-      'G4 1 E5 1 D5 1 C5 1 G4 4 G4 1 E5 1 D5 1 C5 1 A4 3 A4 1 A4 1 F5 1 E5 1 D5 1 G5 1 G5 1 G5 1 G5 1 A5 1 G5 1 F5 1 D5 1 C5 2 G5 2 ' +
-      'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 ' +
+    mel: 'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 ' +
       'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 G5 1 G5 1 F5 1 D5 1 C5 4 R 2',
-    bass: 'C 4 C 4 C 4 F 4 F 4 G 4 G 4 C 4 C 4 C 4 C 4 F 4 F 4 G 4 G 4 C 4 C 4 C 4 C 4 C 4 F 4 C 4 D 4 G 4 C 4 C 4 C 4 C 4 F 4 C 4 G 4 C 4 R 2',
+    bass: 'C 4 C 4 C 4 C 4 F 4 C 4 D 4 G 4 C 4 C 4 C 4 C 4 F 4 C 4 G 4 C 4 R 2',
     bar: 4,
   },
   // 祝你圣诞快乐，3/4 拍
