@@ -218,7 +218,7 @@ export async function startEditor(app) {
         <h4>Video</h4>
         <div class="chips" id="aspects"><button class="chip on" data-asp="portrait">9:16</button><button class="chip" data-asp="landscape">16:9</button></div>
         <button class="btn wide" data-act="video">${icon('video', 'btn-ico')} Export video</button>
-        <p class="note">The video plays the envelope opening, then pulls every charm — music, lights, snow and sparkle.</p>`;
+        <p class="note">The video opens the envelope and the card, then plays the whole of Jingle Bells once with lights, snow and sparkle.</p>`;
     }
     P.querySelectorAll('.st').forEach(b => b.addEventListener('dragstart', e => { e.dataTransfer.setData('text/sticker', b.dataset.st); e.dataTransfer.effectAllowed = 'copy'; }));
   }
@@ -435,7 +435,7 @@ export async function startEditor(app) {
     const sizes = { portrait: [720, 1280], landscape: [1280, 720] };
     const [w, h] = sizes[asp];
     const bg = document.createElement('div'); bg.className = 'modal-bg';
-    bg.innerHTML = `<div class="modal"><h2>${icon('video', 'h-ico')} Recording…</h2><p>Stay on this page until it finishes (about 15 seconds).</p>
+    bg.innerHTML = `<div class="modal"><h2>${icon('video', 'h-ico')} Recording…</h2><p>Stay on this page until it finishes — it plays the whole song once (about 1 minute).</p>
       <div class="rec-stage" style="aspect-ratio:${w}/${h};width:${h > w ? 'min(100%,250px)' : '100%'}"></div>
       <div class="progress"><i></i></div><div class="actions"><button class="btn" data-m="close">Cancel</button></div></div>`;
     document.body.appendChild(bg);

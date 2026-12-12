@@ -4,9 +4,12 @@ const SONGS = {
   // 铃儿响叮当（副歌），C 大调，单位：拍
   jingle: {
     beat: 0.36,
-    mel: 'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 ' +
+    // verse ("Dashing through the snow…") + chorus — the whole song (public domain)
+    mel: 'G4 1 E5 1 D5 1 C5 1 G4 3 G4 .5 G4 .5 G4 1 E5 1 D5 1 C5 1 A4 4 A4 1 F5 1 E5 1 D5 1 B4 4 G5 1 G5 1 F5 1 D5 1 E5 4 ' +
+      'G4 1 E5 1 D5 1 C5 1 G4 4 G4 1 E5 1 D5 1 C5 1 A4 3 A4 1 A4 1 F5 1 E5 1 D5 1 G5 1 G5 1 G5 1 G5 1 A5 1 G5 1 F5 1 D5 1 C5 2 G5 2 ' +
+      'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 ' +
       'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 G5 1 G5 1 F5 1 D5 1 C5 4 R 2',
-    bass: 'C 4 C 4 C 4 C 4 F 4 C 4 D 4 G 4 C 4 C 4 C 4 C 4 F 4 C 4 G 4 C 4 R 2',
+    bass: 'C 4 C 4 C 4 F 4 F 4 G 4 G 4 C 4 C 4 C 4 C 4 F 4 F 4 G 4 G 4 C 4 C 4 C 4 C 4 C 4 F 4 C 4 D 4 G 4 C 4 C 4 C 4 C 4 F 4 C 4 G 4 C 4 R 2',
     bar: 4,
   },
   // 祝你圣诞快乐，3/4 拍
@@ -77,7 +80,9 @@ export class MusicBox {
       o.connect(og); og.connect(g); o.start(when); o.stop(when + decay + 0.05);
     }
   }
-  play(id) {
+  // length of one full play-through, in seconds
+  duration(id) { const s = SONGS[id]; return s ? parse(s.mel).reduce((a, [, b]) => a + b, 0) * s.beat : 0; }
+  play(id, { loop = true } = {}) {
     this.stop();
     if (!SONGS[id]) return;
     const ctx = this.ensure(); if (!ctx) return;
@@ -93,7 +98,7 @@ export class MusicBox {
         const [n, b] = this.mel[this.mi]; const d = b * song.beat;
         if (n !== 'R') this.tone(freq(n), this.mt, d, 0.22, false);
         this.mt += d; this.mi = (this.mi + 1) % this.mel.length;
-        if (this.mi === 0) { this.bt = this.mt; this.bi = 0; }
+        if (this.mi === 0) { if (!loop) { this.mt = Infinity; break; } this.bt = this.mt; this.bi = 0; }
       }
       while (this.bt < horizon && this.bi < this.bass.length) {
         const [n, b] = this.bass[this.bi]; const d = b * song.beat;

@@ -1,7 +1,7 @@
 // Video export: the whole opening plays by itself — envelope, card, lights, snow, music, and a few pop-ups reacting.
 import { CardScene, SEQ_END } from './scene3d.js';
 import { musicBox } from './music.js';
-import { charmHandler, tapHandler, autoFxHandler, bindPaperSounds } from './viewer.js';
+import { charmHandler, tapHandler, bindPaperSounds } from './viewer.js';
 
 export function recordingSupported() {
   return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
@@ -17,7 +17,7 @@ export async function recordCard(card, { width, height, container, onProgress, s
   const scene = new CardScene(canvas, { mode: 'viewer', fixedSize: [width, height], pixelRatio: 1, maxDt: 0.25, waitBeforeOpen: false });
   canvas.style.width = '100%'; canvas.style.height = '100%';
   await scene.setCard(card);
-  scene.onCharm = charmHandler(); scene.onTap = tapHandler(); scene.onAutoFx = autoFxHandler(); bindPaperSounds(scene);
+  scene.onCharm = charmHandler(); scene.onTap = tapHandler(); scene.onAutoFx = () => musicBox.play('jingle', { loop: false }); bindPaperSounds(scene);
 
   const tracks = [...canvas.captureStream(30).getVideoTracks()];
   const audio = musicBox.streamDestination();
@@ -31,9 +31,10 @@ export async function recordCard(card, { width, height, container, onProgress, s
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise(r => { rec.onstop = r; });
 
-  const lead = 1.2, tail = 6.5, total = lead + SEQ_END + tail;
+  // music starts as the card opens (~6.2 s in) and plays the whole song once, then a short fade-out
+  const lead = 1.2, musicAt = 6.25, total = lead + musicAt + musicBox.duration('jingle') + 2.2;
   // after the card opens, a few pop-ups react on their own
-  const pulls = [[SEQ_END + 0.6, 0], [SEQ_END + 1.6, 1], [SEQ_END + 2.6, 2], [SEQ_END + 3.6, 3]];
+  const pulls = []; for (let k = 0, at = SEQ_END + 0.6; at < total - lead - 1.5; k++, at += 2.6) pulls.push([at, k]);
   await new Promise(r => setTimeout(r, 300));
   try { rec.start(250); } catch (e) { scene.dispose(); throw e; }
   // follow the scene's own clock so slow devices don't cut the animation short
