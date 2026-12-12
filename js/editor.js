@@ -7,7 +7,7 @@ import { STICKERS, stickerSVG, POP_FRIENDLY } from './stickers.js';
 import { loadStickers, ensureFonts, renderPage, getBackground, itemSize, inkFor, shapeOutline, shapePath, renderSceneBg } from './render2d.js';
 import { CardScene } from './scene3d.js';
 import { musicBox } from './music.js';
-import { bindSceneInput, charmHandler, tapHandler, autoFxHandler, bindPaperSounds, escapeHTML } from './viewer.js';
+import { bindSceneInput, charmHandler, tapHandler, autoFxHandler, bindPaperSounds, mountCharms, escapeHTML } from './viewer.js';
 import { recordCard, recordingSupported } from './recorder.js';
 import { icon } from './icons.js';
 
@@ -95,6 +95,7 @@ export async function startEditor(app) {
         onStart: () => { musicBox.ensure(); vs.play(); $('#vhint').classList.add('gone'); },
         onContinue: () => $('#vhint').classList.add('gone'),
       });
+      mountCharms($('#v3d'), vs);
     }
     await vs.setCard(card);
     return vs;
@@ -215,7 +216,7 @@ export async function startEditor(app) {
         <button class="btn primary wide" data-act="link">${icon('send', 'btn-ico')} Copy share link</button>
         <div class="linkbox hidden" id="linkbox"><input readonly id="linkInput"><a class="btn small" id="linkOpen" target="_blank" rel="noopener">Open</a></div>
         <h4>Video</h4>
-        <div class="chips" id="aspects"><button class="chip on" data-asp="portrait">9:16</button><button class="chip" data-asp="square">1:1</button><button class="chip" data-asp="landscape">16:9</button></div>
+        <div class="chips" id="aspects"><button class="chip on" data-asp="portrait">9:16</button><button class="chip" data-asp="landscape">16:9</button></div>
         <button class="btn wide" data-act="video">${icon('video', 'btn-ico')} Export video</button>
         <p class="note">The video plays the envelope opening, then pulls every charm — music, lights, snow and sparkle.</p>`;
     }
@@ -436,7 +437,7 @@ export async function startEditor(app) {
   }
   async function exportVideo(asp) {
     if (!recordingSupported()) { toast('This browser can\'t record video — try the latest Chrome, Edge or Safari'); return; }
-    const sizes = { portrait: [720, 1280], square: [1080, 1080], landscape: [1280, 720] };
+    const sizes = { portrait: [720, 1280], landscape: [1280, 720] };
     const [w, h] = sizes[asp];
     const bg = document.createElement('div'); bg.className = 'modal-bg';
     bg.innerHTML = `<div class="modal"><h2>${icon('video', 'h-ico')} Recording…</h2><p>Stay on this page until it finishes (about 15 seconds).</p>
@@ -446,16 +447,33 @@ export async function startEditor(app) {
     const ctrl = new AbortController();
     bg.addEventListener('click', e => { if (e.target.closest('[data-m=close]')) { ctrl.abort(); bg.remove(); } });
     musicBox.stop(); if (vs) vs.pause();
-    const res = await recordCard(JSON.parse(JSON.stringify(card)), { width: w, height: h, container: bg.querySelector('.rec-stage'), signal: ctrl.signal, onProgress: p => { const i = bg.querySelector('.progress i'); if (i) i.style.width = (p * 100).toFixed(1) + '%'; } });
+    let res = null;
+    try {
+      res = await recordCard(JSON.parse(JSON.stringify(card)), { width: w, height: h, container: bg.querySelector('.rec-stage'), signal: ctrl.signal, onProgress: p => { const i = bg.querySelector('.progress i'); if (i) i.style.width = (p * 100).toFixed(1) + '%'; } });
+    } catch (err) {
+      console.error(err);
+      if (vs && step === STEPS.length - 1) vs.resume();
+      if (bg.isConnected) {
+        bg.querySelector('h2').textContent = '😕 The video could not be recorded';
+        bg.querySelector('p').textContent = 'Please try the latest Chrome, Edge or Safari on a computer, and keep this tab open while it records. (' + (err && err.message || err) + ')';
+        bg.querySelector('.progress')?.remove();
+        bg.querySelector('.actions').innerHTML = '<button class="btn" data-m="close">Close</button>';
+      }
+      return;
+    }
     if (vs && step === STEPS.length - 1) vs.resume();
     if (!res || !bg.isConnected) return;
+    if (!res.blob.size) { bg.querySelector('h2').textContent = '😕 The recording came out empty'; bg.querySelector('p').textContent = 'Please try again in the latest Chrome, Edge or Safari.'; return; }
     const url = URL.createObjectURL(res.blob);
     const name = `Christmas card${card.env.to ? ' for ' + card.env.to.replace(/[^\p{L}\p{N} _-]/gu, '') : ''}.${res.ext}`;
-    bg.querySelector('h2').textContent = '✅ Your video is ready!';
-    bg.querySelector('p').textContent = res.ext === 'mp4' ? 'Download it and share it anywhere.' : 'This browser saves WebM. For MP4, record in the latest Chrome or Safari.';
-    bg.querySelector('.rec-stage').innerHTML = `<video src="${url}" controls playsinline autoplay loop></video>`;
-    bg.querySelector('.progress').remove();
-    bg.querySelector('.actions').innerHTML = `<button class="btn" data-m="close">Close</button><a class="btn primary" href="${url}" download="${attr(name)}">⬇ Download</a>`;
+    bg.querySelector('h2').textContent = '✅ Your video is downloading!';
+    bg.querySelector('p').textContent = 'It was saved to your Downloads folder. If it didn\'t start, use the button below.' + (res.ext === 'mp4' ? '' : ' (This browser saves WebM — the latest Chrome or Safari saves MP4.)');
+    bg.querySelector('.rec-stage').innerHTML = `<video src="${url}" controls playsinline autoplay loop muted></video>`;
+    bg.querySelector('.progress')?.remove();
+    bg.querySelector('.actions').innerHTML = `<button class="btn" data-m="close">Close</button><a class="btn primary" href="${url}" download="${attr(name)}">⬇ Download again</a>`;
+    // start the download automatically
+    const a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
   }
 
   // ---------- misc ----------

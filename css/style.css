@@ -230,3 +230,22 @@ button { cursor: pointer; }
   .viewer .hint { font-size: 15px; }
   .viewer .bar { top: auto; left: 0; bottom: max(18px, env(safe-area-inset-bottom)); justify-content: center; }
 }
+
+/* ---------- pull-cord charms (top-left of the card view) ---------- */
+.charms { position: absolute; left: 14px; top: 0; display: flex; gap: 10px; z-index: 4; opacity: 0; pointer-events: none; transform: translateY(-30px); transition: opacity .6s, transform .6s cubic-bezier(.3,1.6,.5,1); }
+.charms.show { opacity: 1; pointer-events: auto; transform: none; }
+.charm { --pull: 0px; position: relative; width: 54px; display: flex; flex-direction: column; align-items: center; cursor: grab; touch-action: none; user-select: none;
+  transform-origin: 50% 0; animation: charmSway 3.2s ease-in-out infinite; animation-delay: var(--d); }
+.charm.drag { cursor: grabbing; animation-play-state: paused; }
+.charm .cord { display: block; width: 2px; height: calc(var(--len) + var(--pull)); background: #f3e3c8; box-shadow: 0 0 0 1px rgba(90,50,30,.25); transition: height .25s cubic-bezier(.3,1.8,.5,1); }
+.charm.drag .cord { transition: none; }
+.charm img { width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); transition: filter .3s, transform .2s; pointer-events: none; }
+.charm b { margin-top: 2px; font-size: 10.5px; font-weight: 600; color: #5b3a2c; background: #f3dcb4; border: 1.5px solid #5b3a2c; border-radius: 4px 9px 9px 4px; padding: 0 6px; pointer-events: none; }
+.charm:hover img { transform: scale(1.08); }
+.charm.off img { filter: grayscale(.85) brightness(.85) drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+.charm.off b { opacity: .65; }
+.charm.boing { animation: charmBoing .7s ease; }
+@keyframes charmSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes charmBoing { 0% { transform: translateY(10px); } 30% { transform: translateY(-6px) rotate(6deg); } 60% { transform: translateY(2px) rotate(-4deg); } 100% { transform: none; } }
+.viewer .charms { left: max(14px, env(safe-area-inset-left)); }
+@media (max-width: 820px) { .charm { width: 44px; } .charm img { width: 40px; height: 40px; } .charms { gap: 6px; left: 8px; } }

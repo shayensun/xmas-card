@@ -2,6 +2,7 @@
 import { CardScene, SEQ_END } from './scene3d.js';
 import { loadStickers, ensureFonts } from './render2d.js';
 import { musicBox } from './music.js';
+import { stickerSVG } from './stickers.js';
 
 // Shared pointer handling for a viewer-mode scene:
 // tap = open the envelope; drag a charm down = pull it; drag elsewhere = turn the card.
@@ -21,7 +22,7 @@ export function bindSceneInput(scene, el, { onStart, onContinue } = {}) {
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.hypot(dx, dy) > 5) down.moved = true;
     if (down.charm >= 0) scene.pullMove(down.charm, dy);
-    else if (scene.isOpened && down.moved) { scene.dragging = true; scene.dragBy(e.movementX || 0); }
+    else if (scene.isOpened && down.moved) { scene.dragging = true; scene.dragBy(e.movementX || 0, e.movementY || 0); }
   };
   const onUp = () => {
     if (!down) return;
@@ -37,6 +38,29 @@ export function bindSceneInput(scene, el, { onStart, onContinue } = {}) {
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', () => { if (down && down.charm >= 0) scene.pullEnd(down.charm); down = null; scene.dragging = false; });
+}
+
+// Pull-cord charms in the top-left corner of the page: pull (or tap) to switch music / lights / snow / sparkle
+export function mountCharms(container, scene) {
+  const el = document.createElement('div'); el.className = 'charms';
+  const items = [['music', 'bell', 'Music'], ['lights', 'bulb', 'Lights'], ['snow', 'snowflake', 'Snow'], ['sparkle', 'star', 'Sparkle']];
+  el.innerHTML = items.map(([id, st, label], i) => `<div class="charm" data-fx="${id}" style="--len:${[34, 52, 42, 28][i]}px;--d:${i * 0.4}s">
+      <i class="cord"></i><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(stickerSVG(st))}" alt="${label}" draggable="false"><b>${label}</b></div>`).join('');
+  container.appendChild(el);
+  const sync = () => el.querySelectorAll('.charm').forEach(c => c.classList.toggle('off', !scene.fx[c.dataset.fx]));
+  el.querySelectorAll('.charm').forEach(c => {
+    let y0 = null, pulled = 0;
+    c.addEventListener('pointerdown', e => { e.stopPropagation(); y0 = e.clientY; pulled = 0; c.setPointerCapture(e.pointerId); c.classList.add('drag'); });
+    c.addEventListener('pointermove', e => { if (y0 == null) return; pulled = Math.max(0, Math.min(46, e.clientY - y0)); c.style.setProperty('--pull', pulled + 'px'); });
+    const up = () => {
+      if (y0 == null) return; y0 = null; c.classList.remove('drag'); c.style.setProperty('--pull', '0px');
+      c.classList.remove('boing'); void c.offsetWidth; c.classList.add('boing');
+      scene.toggleFx(c.dataset.fx); sync();
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { y0 = null; c.classList.remove('drag'); c.style.setProperty('--pull', '0px'); });
+  });
+  const iv = setInterval(() => { el.classList.toggle('show', scene.isOpened); sync(); }, 250);
+  return { el, sync, destroy: () => { clearInterval(iv); el.remove(); } };
 }
 
 // Sticker taps → little sound effects
@@ -99,6 +123,7 @@ export async function mountViewer(card) {
     }
   }, 200);
   bindSceneInput(scene, $('.gl'), { onStart: start, onContinue: () => { hint.style.opacity = 0; } });
+  mountCharms(root, scene);
   window.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') start(); });
 
   root.addEventListener('click', e => {

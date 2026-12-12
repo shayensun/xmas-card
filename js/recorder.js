@@ -23,7 +23,10 @@ export async function recordCard(card, { width, height, container, onProgress, s
   const audio = musicBox.streamDestination();
   if (audio) tracks.push(...audio.getAudioTracks());
   const mime = pickMime();
-  const rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : undefined);
+  const stream = new MediaStream(tracks);
+  let rec;
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : undefined); }
+  catch (e) { rec = new MediaRecorder(stream); } // fall back to the browser's default format
   const chunks = [];
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise(r => { rec.onstop = r; });
@@ -32,7 +35,7 @@ export async function recordCard(card, { width, height, container, onProgress, s
   // after the card opens, a few pop-ups react on their own
   const pulls = [[SEQ_END + 0.6, 0], [SEQ_END + 1.6, 1], [SEQ_END + 2.6, 2], [SEQ_END + 3.6, 3]];
   await new Promise(r => setTimeout(r, 300));
-  rec.start(250);
+  try { rec.start(250); } catch (e) { scene.dispose(); throw e; }
   // follow the scene's own clock so slow devices don't cut the animation short
   const s0 = scene.time;
   let started = false, cancelled = false, next = 0;

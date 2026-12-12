@@ -677,9 +677,13 @@ export class CardScene {
   get seqTime() { return this.seqStart == null ? -1 : this.time - this.seqStart; }
   get isOpened() { return this.mode === 'preview' ? this.preview.open > 0.9 : this.seqTime >= SEQ_END - 0.6; }
   setPreviewView(view) { this.preview.openTarget = view === 'cover' ? 0 : 1; this.preview.uprightTarget = view === 'cover' ? 1 : 0; }
-  dragBy(dx) { this.userYaw = Math.max(-0.75, Math.min(0.75, this.userYaw + dx * 0.006)); }
+  dragBy(dx, dy = 0) {
+    this.userYaw = Math.max(-0.75, Math.min(0.75, this.userYaw + dx * 0.006));
+    this.userPitch = Math.max(-0.45, Math.min(0.5, (this.userPitch || 0) + dy * 0.005));
+  }
 
   pickCharm(clientX, clientY) {
+    if (!this.charmShow) return -1;
     if (!this.isOpened || !this.charmGroup.visible) return -1;
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -694,6 +698,7 @@ export class CardScene {
   }
   pullEnd(i, force) { const c = this.charms[i]; c.dragging = false; if (force || c.p > 0.035) this.triggerCharm(i); c.angV += (Math.random() - 0.5) * 3; }
   autoPull(i) { this.charms[i].auto = 0.28; }
+  toggleFx(id) { this.fx[id] = !this.fx[id]; this.onCharm && this.onCharm(id, this.fx[id]); return this.fx[id]; }
   triggerCharm(i) {
     const id = this.charms[i].id;
     this.fx[id] = !this.fx[id];
@@ -779,12 +784,13 @@ export class CardScene {
     const card = this.card;
     card.rotation.x = up * Math.PI / 2 * 0.92;
     card.position.set(0, up * 0.62, 0);
-    if (!this.dragging) this.userYaw *= 1 - dt * 0.8;
+    if (!this.dragging) { this.userYaw *= 1 - dt * 0.8; this.userPitch = (this.userPitch || 0) * (1 - dt * 0.8); }
     card.rotation.y = this.userYaw + Math.sin(t * 0.6) * 0.1;
-    this.charmShow = clamp01((p.open - 0.85) / 0.15) * (1 - up);
-    const target = new THREE.Vector3(0, lerp(0.22, 0.62, up), lerp(0.06, 0, up));
+    card.rotation.x += (this.userPitch || 0) * (1 - up);
+    this.charmShow = 0;
+    const target = new THREE.Vector3(0, lerp(0.44, 0.62, up), lerp(-0.05, 0, up));
     const dir = new THREE.Vector3(0, lerp(0.42, 0.12, up), 1);
-    this.frameCamera(target, dir, lerp(1.02, 0.98, up), lerp(1.36, 0.72, up));
+    this.frameCamera(target, dir, lerp(1.04, 0.98, up), lerp(1.06, 0.72, up));
     this.ground.material.opacity = 0.32 * (1 - up);
   }
 
@@ -835,19 +841,20 @@ export class CardScene {
     card.position.set(0, lerp(outY, 0, pFly), Math.sin(Math.PI * pFly) * 0.35);
     card.rotation.set(lerp(Math.PI / 2, 0, pFly), 0, Math.sin(Math.PI * pFly) * 0.12);
     const opened = seg(s, 6.3, 7.2);
-    if (!this.dragging) this.userYaw *= 0.985;
+    if (!this.dragging) { this.userYaw *= 0.985; this.userPitch = (this.userPitch || 0) * 0.985; }
     card.rotation.y = (this.userYaw + Math.sin(t * 0.55) * 0.06) * opened;
+    card.rotation.x += (this.userPitch || 0) * opened;
     card.position.y += Math.sin(t * 0.9) * 0.008 * opened;
     if (this.holding) card.position.y += 0.025 * Math.abs(Math.sin(t * 3.2));
     const theta = OPEN * (pOpen <= 0 ? 0 : (pOpen < 1 ? back(eio(pOpen) * 0.999 + 0.001, 0.5) : 1));
     this.applyTheta(theta);
-    this.charmShow = eout(seg(s, 6.1, 7.0));
+    this.charmShow = 0;
 
     const tA = new THREE.Vector3(0, ENV_Y + 0.16 * pFlap + 0.4 * pSlide, 0);
-    const tC = new THREE.Vector3(0, 0.22, 0.06);
+    const tC = new THREE.Vector3(0, 0.44, -0.05);
     const dA = new THREE.Vector3(0, 0.06, 1), dC = new THREE.Vector3(0, 0.42, 1);
     const cf = eio(seg(s, 2.45, 4.3));
-    this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.12, 1.02, cf), lerp(0.86 + 0.26 * pFlap + 0.3 * pSlide, 1.36, cf));
+    this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.12, 1.02, cf), lerp(0.86 + 0.26 * pFlap + 0.3 * pSlide, 1.06, cf));
     this.ground.material.opacity = 0.32 * pFly;
   }
 
@@ -918,11 +925,17 @@ export class CardScene {
   }
 
   dispose() {
+    try { this._dispose(); } catch (e) { console.warn('dispose', e); }
+  }
+  _dispose() {
     this.pause();
     if (this.ro) this.ro.disconnect();
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
     for (const k in this.textures) this.textures[k].dispose();
-    for (const k in this.popTex) { this.popTex[k].front.dispose(); this.popTex[k].back.dispose(); }
+    const surfs = [...Object.values(this.popTex || {}), ...Object.values(this.surf || {}), this.stampSurf].filter(Boolean);
+    for (const s of surfs) for (const tx of [s.tBase, s.tEmis, s.tMr]) tx && tx.dispose();
+    for (const k in (this.backTex || {})) this.backTex[k].dispose();
+    if (this.envTex) this.envTex.dispose();
     this.renderer.dispose();
   }
 }
