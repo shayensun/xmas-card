@@ -419,7 +419,7 @@ export function renderPage(ctx, card, page, opts = {}) {
     if (page === 'floor' && it.pop && it.k === 'st') {
       if (opts.forTexture) continue; // pop-ups stand up in 3D instead of being printed
       drawItem(ctx, it, { w, h, popPreview: true });
-    } else drawItem(ctx, it, { w, h, mask: opts.mask });
+    } else if (!(opts.noStickers && it.k === 'st')) drawItem(ctx, it, { w, h, mask: opts.mask });
   }
   ctx.restore();
 }

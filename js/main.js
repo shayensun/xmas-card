@@ -2,6 +2,7 @@
 import { decodeCard } from './data.js';
 import { iconURL } from './icons.js';
 { const l = document.querySelector('link[rel=icon]'); if (l) l.href = iconURL('holiday'); }
+{ const bt = document.querySelector('#boot .boot-tree'); if (bt) bt.innerHTML = `<img src="${iconURL('holiday')}" alt="">`; }
 
 async function boot() {
   const app = document.getElementById('app');
@@ -12,15 +13,22 @@ async function boot() {
       const { mountViewer } = await import('./viewer.js');
       app.innerHTML = '';
       await mountViewer(card);
+      hideBoot();
       return;
     } catch (err) {
       console.error(err);
+      hideBoot();
       app.innerHTML = `<div class="boot"><div class="boot-tree">🥲</div><p>This card link looks incomplete.<br>Ask the sender to copy the link again.</p><p><a href="./">Make a new card</a></p></div>`;
       return;
     }
   }
   const { startEditor } = await import('./editor.js');
   await startEditor(app);
+  hideBoot();
+}
+function hideBoot() {
+  const b = document.getElementById('boot'); if (!b) return;
+  b.classList.add('done'); setTimeout(() => b.remove(), 600);
 }
 window.addEventListener('hashchange', () => location.reload());
 boot();

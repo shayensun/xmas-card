@@ -88,8 +88,7 @@ export async function mountViewer(card) {
     <div class="bar" style="opacity:0;pointer-events:none">
       <button class="btn" data-act="replay">↺ Replay</button>
       <a class="btn primary" href="./">✏️ Make your own</a>
-    </div>
-    <div class="loading"><div>✉️</div>Sealing your card…</div>`;
+    </div>`;
   document.body.appendChild(root);
   const $ = s => root.querySelector(s);
 
@@ -103,7 +102,7 @@ export async function mountViewer(card) {
   bindPaperSounds(scene);
   scene.onHold = () => { hint.textContent = 'Tap the card to open it 💌'; hint.style.opacity = 1; };
   window.__viewerScene = scene; // handy for debugging
-  setTimeout(() => { $('.loading').style.opacity = 0; setTimeout(() => $('.loading').remove(), 500); }, 250);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));
 
   const hint = $('.hint'), bar = $('.bar'), title = $('.title-top');
   let pulled = false;

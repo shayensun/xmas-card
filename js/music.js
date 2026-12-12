@@ -148,6 +148,13 @@ export class MusicBox {
       this.noise(c + 0.012, 0.055, { type: 'bandpass', f0: 2400, f1: 2000, q: 11, vol: 1.1, attack: 0.0008 });
       [0.024, 0.038, 0.055, 0.07].forEach((d, i) => this.noise(c + d, 0.01, { type: 'highpass', f0: 3000 + i * 400, vol: 0.4 - i * 0.07, attack: 0.0005 }));
       this.thump(c, 420, 0.18, 0.04);
+      // a short swish as the card slides out of the envelope
+      this.noise(t + 1.32, 0.38, { f0: 800, f1: 2600, q: 0.9, vol: 0.16, attack: 0.07 });
+      return;
+    }
+    if (kind === 'levelup') {
+      [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.075, 0.3, 0.1, false));
+      this.tone(1568, t + 0.33, 0.5, 0.06, false); this.tone(2093, t + 0.4, 0.5, 0.05, false);
       return;
     }
     if (kind === 'cardOpen') {

@@ -2,7 +2,7 @@
 // pull-cord charms (music / lights / snow / sparkle), and the whole opening animation.
 import * as THREE from '../vendor/three.module.js';
 import { PAGE_W, PAGE_H, PALETTES, SEAL_COLORS, ENV_COLORS } from './data.js';
-import { CHARMS, REACTIONS, ANIMS, STICKERS } from './stickers.js';
+import { CHARMS, REACTIONS, ANIMS, STICKERS, COVER_IDLE } from './stickers.js';
 import {
   makeCanvas, renderPage, renderCardBack, renderEnvFront, renderEnvLining, renderEnvFlap, renderSeal,
   renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, STAMP, renderStampTex, starPath2D, shapeOutline, fontCSS, itemSize,
@@ -256,6 +256,7 @@ export class CardScene {
     insideSh.position.set(0, CD / 2, 0.0011); insideSh.receiveShadow = true; flap.add(insideSh);
     const cover = new THREE.Mesh(new THREE.PlaneGeometry(CW, CD), this.surf.cover.material());
     cover.position.set(0, CD / 2, -T - 0.0012); cover.rotation.x = Math.PI; flap.add(cover);
+    this.coverDeco = new THREE.Group(); cover.add(this.coverDeco);
 
     this.pops = new THREE.Group(); card.add(this.pops);
     this.popTex = {};
@@ -284,6 +285,33 @@ export class CardScene {
     if (this.charms) this.layoutCharms();
   }
 
+  // Cover stickers as separate pieces so each one can move a little
+  buildCoverDeco(card) {
+    const grp = this.coverDeco;
+    for (const ch of [...grp.children]) { grp.remove(ch); ch.geometry && ch.geometry.dispose(); ch.material && ch.material.dispose(); }
+    this.coverTicks = [];
+    card.pages.cover.filter(it => it.k === 'st' && getSticker(it.st)).forEach((it, i) => {
+      const sc = getSticker(it.st), pw = it.s * CW, ph = pw * sc.ratio;
+      const gw = pw * sc.cut.width / sc.cw, gh = ph * sc.cut.height / sc.ch;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), this.popSurface(it.st + ':full', sc).material());
+      const piv = new THREE.Group(); piv.position.set((it.x - 0.5) * CW, (0.5 - it.y) * CD, 0.0015 + i * 0.0003);
+      piv.rotation.z = -it.r * Math.PI / 180; if (it.fl) m.scale.x = -1;
+      piv.add(m); grp.add(piv);
+      // clip to the card shape: hide pieces whose centre is outside the page
+      const kind = COVER_IDLE[it.st] || 'float', ph0 = i * 1.37, r0 = piv.rotation.z;
+      this.coverTicks.push(t => {
+        const s = Math.sin(t * 2 + ph0);
+        if (kind === 'twinkle') { m.scale.setScalar(1 + 0.08 * Math.sin(t * 4 + ph0)); m.material.emissiveIntensity = 1 + 0.25 * Math.max(0, Math.sin(t * 4 + ph0)); }
+        else if (kind === 'spin') m.rotation.z = t * 0.6 + ph0;
+        else if (kind === 'ring') m.rotation.z = 0.16 * Math.sin(t * 9) * (0.5 + 0.5 * Math.sin(t * 1.3 + ph0));
+        else if (kind === 'swing') m.rotation.z = 0.12 * s;
+        else if (kind === 'pulse') m.scale.setScalar(1 + 0.04 * s);
+        else if (kind === 'wave') m.rotation.z = 0.08 * Math.sin(t * 5 + ph0);
+        else if (kind === 'bounce') m.position.y = Math.abs(Math.sin(t * 3 + ph0)) * gh * 0.06;
+        else { m.position.y = s * gh * 0.03; m.rotation.z = 0.05 * Math.sin(t * 1.4 + ph0); }
+      });
+    });
+  }
   popSurface(key, layer) {
     if (!this.popTex[key]) this.popTex[key] = new FoilSurface(layer.cut.width, layer.cut.height).update(layer.cut, layer.mask);
     return this.popTex[key];
@@ -350,11 +378,11 @@ export class CardScene {
           const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex || (this.glowTex = glowTexture()), color: cols[j % 5], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
           s.position.copy(toLocal(sx, sy)); s.position.z = 0.006; s.scale.setScalar(gw * 0.16); inner.add(s); return s;
         });
-        const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.sparkTex || (this.sparkTex = sparkTexture()), color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-        star.position.copy(toLocal(...an.star)); star.position.z = 0.008; inner.add(star);
+        let star = null;
+        if (an.star) { star = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.sparkTex || (this.sparkTex = sparkTexture()), color: 0xfff2c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); star.position.copy(toLocal(...an.star)); star.position.z = 0.008; inner.add(star); }
         ticks.push(t => {
           glows.forEach((s, j) => { const f = 0.5 + 0.5 * Math.sin(t * 3.2 + j * 1.9); s.material.opacity = 0.25 + 0.75 * f; s.scale.setScalar(gw * (0.12 + 0.08 * f)); });
-          const tw = 0.5 + 0.5 * Math.sin(t * 4.5); star.material.opacity = 0.45 + 0.55 * tw; star.scale.setScalar(gw * (0.28 + 0.2 * tw)); star.material.rotation = t * 0.6;
+          if (star) { const tw = 0.5 + 0.5 * Math.sin(t * 4.5); star.material.opacity = 0.45 + 0.55 * tw; star.scale.setScalar(gw * (0.28 + 0.2 * tw)); star.material.rotation = t * 0.6; }
         });
       }
       // flickering candle / lantern flames
@@ -376,6 +404,15 @@ export class CardScene {
         ticks.push(t => {
           inner.scale.y = 1 + 0.025 * Math.sin(t * 1.8);
           zs.forEach((s, j) => { const u = ((t * 0.35 + j / 3) % 1); s.position.x = o.x + u * gw * 0.25 + Math.sin(u * 6) * gw * 0.03; s.position.y = o.y + u * gh * 0.35; s.material.opacity = Math.sin(u * Math.PI); s.scale.setScalar(gw * (0.08 + 0.1 * u)); });
+        });
+      }
+      if (an.idle) {
+        const ph0 = i * 1.3;
+        ticks.push(t => {
+          if (an.idle === 'sway') inner.rotation.z = 0.07 * Math.sin(t * 1.6 + ph0);
+          else if (an.idle === 'dance') { inner.rotation.z = 0.14 * Math.sin(t * 5 + ph0); inner.position.y = Math.abs(Math.sin(t * 5 + ph0)) * gh * 0.05; }
+          else if (an.idle === 'hop') { const u = (t * 0.7 + ph0) % 1; inner.position.y = u < 0.25 ? Math.sin(u / 0.25 * Math.PI) * gh * 0.08 : 0; }
+          else if (an.idle === 'shake') { const u = (t * 0.45 + ph0) % 1; inner.rotation.z = u < 0.2 ? 0.1 * Math.sin(u * 90) : 0; }
         });
       }
       if (it.fl) inner.scale.x = -1;
@@ -625,8 +662,8 @@ export class CardScene {
     const c = this.canvases, t = this.textures;
     this.setShape(card.shape || 'rect');
     for (const p of ['cover', 'back', 'floor']) {
-      renderPage(c[p].getContext('2d'), card, p, { forTexture: true });
-      renderPage(this.masks[p].getContext('2d'), card, p, { forTexture: true, mask: true });
+      renderPage(c[p].getContext('2d'), card, p, { forTexture: true, noStickers: p === 'cover' });
+      renderPage(this.masks[p].getContext('2d'), card, p, { forTexture: true, mask: true, noStickers: p === 'cover' });
       this.surf[p].update(c[p], this.masks[p]);
     }
     renderCardBack(c.cardBack.getContext('2d'), card); this.surf.cardBack.update(c.cardBack, null);
@@ -643,6 +680,7 @@ export class CardScene {
       this.envBackMat.color.set(ENV_COLORS[card.env.color].c);
     }
     this.buildPops(card);
+    this.buildCoverDeco(card);
     this.refreshCharmTextures();
     this.drawBg();
   }
@@ -727,6 +765,7 @@ export class CardScene {
     this.runBlend += (want - this.runBlend) * Math.min(1, dt * (want ? 1.2 : 4));
     this.runClock += dt * this.runBlend;
     for (const g of this.pops.children) if (g.userData.ticks && g.visible) for (const f of g.userData.ticks) f(t, dt);
+    if (this.coverTicks) for (const f of this.coverTicks) f(t);
     if (this.scene.environmentRotation) this.scene.environmentRotation.y = t * 0.25;
     this.animateFx(t, dt);
     this.renderer.render(this.scene, this.camera);

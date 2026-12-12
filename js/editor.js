@@ -133,7 +133,7 @@ export async function startEditor(app) {
   $('#next').addEventListener('click', () => {
     if (step === STEPS.length - 1) { goStep(0); return; }
     if (!STEPS[step].need(card)) { shake($('#req')); toast('🔒 ' + STEPS[step].needMsg); return; }
-    confetti($('#next'));
+    confetti($('#next')); musicBox.sfx('levelup');
     maxStep = Math.max(maxStep, step + 1);
     goStep(step + 1);
   });
@@ -396,13 +396,8 @@ export async function startEditor(app) {
   function renderItemBar() {
     const bar = $('#itembar'), it = sel();
     if (!it || !['edit', 'solo'].includes(STEPS[step].view)) { bar.innerHTML = ''; bar.classList.remove('show'); return; }
-    let h = '';
-    if (it.k === 'st') {
-      h += `<button data-ib="flip" title="Flip">⇋</button><button data-ib="dup" title="Duplicate">⧉</button>`;
-      if (page() === 'floor') h += `<button data-ib="pop" class="${it.pop ? 'on' : ''}" title="Stand up when the card opens">${it.pop ? '🏠 Pop-up' : '▭ Flat'}</button>`;
-    } else h += `<span class="t">Edit the text in the panel ←</span>`;
-    if (page() !== 'floor') h += `<button data-ib="up" title="Bring forward">⬆</button><button data-ib="down" title="Send backward">⬇</button>`;
-    if (it.k === 'st') h += `<button data-ib="del" title="Delete">🗑</button>`;
+    if (it.k !== 'st') { bar.innerHTML = ''; bar.classList.remove('show'); return; }
+    const h = `<button data-ib="flip" title="Flip left/right">⇋ Flip</button><button data-ib="dup" title="Duplicate">⧉ Copy</button><button data-ib="del" title="Delete">🗑 Delete</button>`;
     bar.innerHTML = h; bar.classList.add('show'); positionItemBar();
   }
   $('#itembar').addEventListener('click', e => {
@@ -487,8 +482,12 @@ export async function startEditor(app) {
     });
   });
 
+  await ensureFonts(card);
+  await pv.setCard(card);
   await goStep(Math.min(step, maxStep));
-  ensureFonts(card).then(() => { drawStage(); pv.setCard(card); if (vs) vs.setCard(card); });
+  drawStage();
+  // let the 3D views draw a couple of frames before the loading screen goes away
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));
 }
 
 // ---------- helpers ----------

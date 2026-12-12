@@ -329,7 +329,14 @@ export const ANIMS = {
   lantern: { flames: [[85, 132]] },
   cat: { sleep: [140, 36] },
   reindeer: { run: 0 }, penguin: { run: 1.6 }, polarbear: { run: 3.2 }, sleigh: { run: 4.7 },
+  house: { flames: [[115, 142], [73, 178], [157, 178]] },
+  lamp: { flames: [[75, 70]] },
+  fence: { lights: [[24, 109], [46, 118], [68, 109], [96, 109], [118, 118], [140, 109], [168, 109], [190, 118], [212, 109], [238, 109]] },
+  gingerbread: { idle: 'dance' }, gifts: { idle: 'hop' }, mailbox: { idle: 'shake' },
+  candy: { idle: 'sway' }, pinetrees: { idle: 'sway' }, poinsettia: { idle: 'sway' },
 };
+// Little idle motion for stickers printed on the cover (by sticker; default = gentle float)
+export const COVER_IDLE = { star: 'twinkle', snowflake: 'spin', bell: 'ring', ornament: 'swing', bulb: 'twinkle', wreath: 'pulse', santa: 'wave', snowman: 'bounce', reindeer: 'bounce', penguin: 'bounce' };
 
 // How each sticker reacts when tapped in the finished card
 export const REACTIONS = {
