@@ -13,6 +13,7 @@ const E_W = 1.84, E_H = 1.39, FH = E_H * FLAP_RATIO;
 const ENV_Y = 0.74;
 export const OPEN = 1.72;                        // open angle (~98°)
 export const SEQ_END = 6.9;                      // length of the opening sequence (s)
+export const HOLD_AT = 4.3;                      // card has landed, closed: wait for a 2nd tap
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const seg = (s, a, b) => clamp01((s - a) / (b - a));
@@ -109,6 +110,7 @@ export class CardScene {
   constructor(canvas, opts = {}) {
     this.mode = opts.mode || 'viewer';          // 'viewer' | 'preview'
     this.demoEnvelope = !!opts.demoEnvelope;    // step 1: only the envelope part loops
+    this.waitBeforeOpen = opts.waitBeforeOpen !== false; // 2 taps: open envelope, then open card
     this.canvas = canvas;
     this.fixedSize = opts.fixedSize || null;
     this.maxDt = opts.maxDt || 0.05;
@@ -245,7 +247,7 @@ export class CardScene {
     list.forEach((p, i) => {
       const g = new THREE.Group(); g.position.set(p.x, 0.001, p.z);
       const geo = new THREE.PlaneGeometry(p.gw, p.gh); geo.translate(0, p.gh / 2 - p.gh * p.k, 0);
-      const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: p.tex.front, alphaTest: 0.5, roughness: 0.85, shadowSide: THREE.DoubleSide }));
+      const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: p.tex.front, emissiveMap: p.tex.front, emissive: 0xffe0a0, emissiveIntensity: 0, alphaTest: 0.5, roughness: 0.85, shadowSide: THREE.DoubleSide }));
       front.castShadow = true; front.receiveShadow = true;
       const backM = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: p.tex.back, alphaTest: 0.5, roughness: 0.95 }));
       backM.rotation.y = Math.PI; backM.position.z = -0.002;
@@ -410,6 +412,8 @@ export class CardScene {
   buildParticles() {
     const tex = {}; for (const k in PARTICLE_TEX) tex[k] = PARTICLE_TEX[k]();
     this.particleTex = tex;
+    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffe7a8, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    this.flash.renderOrder = 9; this.scene.add(this.flash); this.flashT = -9;
     this.particles = [];
     for (let i = 0; i < 70; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.heart, transparent: true, depthWrite: false, depthTest: false }));
@@ -431,7 +435,22 @@ export class CardScene {
       if (++made >= n) break;
     }
   }
-  // Tap on the open card: pop-ups bounce / wiggle, flat stickers burst
+  // Make one pop-up react (tap, or automatically in the video)
+  reactPop(g) {
+    const st = g.userData.it.st, re = REACTIONS[st] || 'hop';
+    g.userData.anim = { type: re === 'glow' ? 'glow' : ['wave', 'wiggle', 'ring'].includes(re) ? 'wiggle' : 'hop', t0: this.time };
+    const top = new THREE.Vector3(); g.getWorldPosition(top); top.y += 0.22;
+    if (re === 'glow') {
+      this.flash.position.copy(top); this.flashT = this.time;
+      this.burst('stars', top, 10); if (st === 'globe') this.burst('snow', top, 10);
+    } else {
+      this.burst(re === 'ring' ? 'notes' : re === 'confetti' ? 'confetti' : re === 'stars' ? 'stars' : 'hearts', top, 12);
+    }
+    return { st, sound: re === 'glow' ? 'chime' : re === 'ring' ? 'jingle' : re === 'wiggle' || re === 'wave' ? 'wobble' : 'boing' };
+  }
+  autoReact(n) { const gs = this.pops.children.filter(g => g.userData.front); if (gs.length) { const r = this.reactPop(gs[n % gs.length]); this.onTap && this.onTap(r); } }
+
+  // Tap on the open card: pop-ups bounce / wiggle / glow, flat stickers burst
   tapAt(clientX, clientY) {
     if (!this.isOpened || !this.card_) return null;
     const r = this.canvas.getBoundingClientRect();
@@ -445,12 +464,7 @@ export class CardScene {
         // ignore taps on the see-through parts of the cut-out
         const sc = getSticker(g.userData.it.st);
         if (sc && h.uv && !alphaAt(sc.cut, h.uv)) continue;
-        const st = g.userData.it.st, re = REACTIONS[st] || 'hop';
-        g.userData.anim = { type: ['wave', 'wiggle', 'ring', 'snow'].includes(re) ? 'wiggle' : 'hop', t0: this.time };
-        const top = new THREE.Vector3(); g.getWorldPosition(top); top.y += 0.25;
-        const kind = re === 'ring' ? 'notes' : re === 'snow' ? 'snow' : re === 'confetti' ? 'confetti' : re === 'stars' ? 'stars' : 'hearts';
-        this.burst(kind, top, 12);
-        const res = { st, sound: re === 'ring' ? 'jingle' : re === 'snow' ? 'chime' : re === 'wiggle' || re === 'wave' ? 'wobble' : 'boing' };
+        const res = this.reactPop(g);
         this.onTap && this.onTap(res); return res;
       }
       const page = h.object.userData.page; if (!page || !h.uv) continue;
@@ -517,9 +531,10 @@ export class CardScene {
   }
 
   // ---------- controls ----------
-  play(at = 0) { this.seqStart = this.time - at; }
+  play(at = 0) { this.seqStart = this.time - at; this.openReleased = false; this.holding = false; this.autoFxDone = false; }
+  continueOpen() { this.openReleased = true; this.holding = false; }
   resetSeq() {
-    this.seqStart = null; this.userYaw = 0;
+    this.seqStart = null; this.userYaw = 0; this.holding = false; this.openReleased = false; this.autoFxDone = false;
     Object.assign(this.fx, { music: false, lights: false, snow: false, sparkle: false });
   }
   get seqTime() { return this.seqStart == null ? -1 : this.time - this.seqStart; }
@@ -587,6 +602,10 @@ export class CardScene {
           const hop = a < 0.45 ? Math.sin(Math.PI * a / 0.45) : 0.25 * Math.sin(Math.PI * (a - 0.45) / 0.3) * (a < 0.75 ? 1 : 0);
           g.position.y += 0.1 * Math.max(0, hop);
           g.scale.y *= 1 + 0.12 * Math.sin(a * 16) * Math.exp(-a * 4);
+        } else if (d.anim.type === 'glow') {
+          g.position.y += 0.05 * Math.max(0, Math.sin(Math.PI * Math.min(1, a / 0.4)));
+          d.front.material.emissiveIntensity = 0.85 * Math.exp(-a * 2.4) * (1 + 0.25 * Math.sin(a * 20));
+          if (a > 1.15) d.front.material.emissiveIntensity = 0;
         } else {
           g.rotation.z = 0.28 * Math.sin(a * 17) * Math.exp(-a * 3.2);
         }
@@ -617,6 +636,17 @@ export class CardScene {
   animateViewer(t) {
     let s = this.seqTime;
     if (this.demoEnvelope && s > 2.9) { this.seqStart = null; s = -1; }
+    // wait on the closed card until the 2nd tap
+    if (this.waitBeforeOpen && !this.openReleased && s > HOLD_AT) {
+      this.seqStart = this.time - HOLD_AT; s = HOLD_AT;
+      if (!this.holding) { this.holding = true; this.onHold && this.onHold(); }
+    }
+    // everything switches on as the card opens
+    if (s >= 6.2 && !this.autoFxDone) {
+      this.autoFxDone = true;
+      Object.assign(this.fx, { music: true, lights: true, snow: true, sparkle: true });
+      this.onAutoFx && this.onAutoFx();
+    }
     const pSeal = seg(s, 0, 0.9);
     const pFlap = eio(seg(s, 0.3, 1.3));
     const pSlide = eio(seg(s, 1.25, 2.45));
@@ -652,6 +682,7 @@ export class CardScene {
     if (!this.dragging) this.userYaw *= 0.985;
     card.rotation.y = (this.userYaw + Math.sin(t * 0.55) * 0.06) * opened;
     card.position.y += Math.sin(t * 0.9) * 0.008 * opened;
+    if (this.holding) card.position.y += 0.025 * Math.abs(Math.sin(t * 3.2));
     const theta = OPEN * (pOpen <= 0 ? 0 : (pOpen < 1 ? back(eio(pOpen) * 0.999 + 0.001, 0.5) : 1));
     this.applyTheta(theta);
     this.charmShow = eout(seg(s, 6.1, 7.0));
@@ -659,7 +690,7 @@ export class CardScene {
     const tA = new THREE.Vector3(0, ENV_Y + 0.16 * pFlap + 0.4 * pSlide, 0);
     const tC = new THREE.Vector3(0, 0.22, 0.06);
     const dA = new THREE.Vector3(0, 0.06, 1), dC = new THREE.Vector3(0, 0.42, 1);
-    const cf = eio(seg(s, 2.45, 4.6));
+    const cf = eio(seg(s, 2.45, 4.3));
     this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.12, 1.02, cf), lerp(0.86 + 0.26 * pFlap + 0.3 * pSlide, 1.36, cf));
     this.ground.material.opacity = 0.32 * pFly;
   }
@@ -689,6 +720,7 @@ export class CardScene {
   }
 
   animateFx(t, dt) {
+    if (this.flash) { const a = t - this.flashT; this.flash.material.opacity = a < 1 ? 0.9 * Math.exp(-a * 3) : 0; this.flash.scale.setScalar(0.3 + 0.9 * Math.min(1, a * 3)); this.flash.visible = a < 1; }
     for (const p of this.particles) {
       if (p.life <= 0) continue;
       p.life -= dt * 0.9;

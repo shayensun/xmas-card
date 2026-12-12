@@ -5,7 +5,7 @@ import { musicBox } from './music.js';
 
 // Shared pointer handling for a viewer-mode scene:
 // tap = open the envelope; drag a charm down = pull it; drag elsewhere = turn the card.
-export function bindSceneInput(scene, el, { onStart } = {}) {
+export function bindSceneInput(scene, el, { onStart, onContinue } = {}) {
   let down = null;
   const onDown = e => {
     const ci = scene.pickCharm(e.clientX, e.clientY);
@@ -28,6 +28,7 @@ export function bindSceneInput(scene, el, { onStart } = {}) {
     if (down.charm >= 0) scene.pullEnd(down.charm, !down.moved);
     else if (!down.moved) {
       if (scene.mode === 'viewer' && scene.seqStart == null) onStart && onStart();
+      else if (scene.holding) { scene.continueOpen(); onContinue && onContinue(); }
       else scene.tapAt(down.x, down.y);
     }
     down = null; scene.dragging = false;
@@ -48,6 +49,8 @@ export function charmHandler() {
     if (id === 'music') { if (on) musicBox.play('jingle'); else musicBox.stop(); }
   };
 }
+// When the card opens everything is on — start the music too
+export function autoFxHandler() { return () => musicBox.play('jingle'); }
 
 export async function mountViewer(card) {
   const root = document.createElement('div');
@@ -70,6 +73,8 @@ export async function mountViewer(card) {
   await scene.setCard(card);
   scene.onCharm = charmHandler();
   scene.onTap = tapHandler();
+  scene.onAutoFx = autoFxHandler();
+  scene.onHold = () => { hint.textContent = 'Tap the card to open it 💌'; hint.style.opacity = 1; };
   window.__viewerScene = scene; // handy for debugging
   setTimeout(() => { $('.loading').style.opacity = 0; setTimeout(() => $('.loading').remove(), 500); }, 250);
 
@@ -87,17 +92,17 @@ export async function mountViewer(card) {
   setInterval(() => {
     if (!shown && scene.seqTime > SEQ_END - 0.2) {
       shown = true; bar.style.opacity = 1; bar.style.pointerEvents = 'auto';
-      if (!pulled) { title.textContent = 'Pull the charms ✨  Tap the characters!'; title.style.opacity = 1; }
+      if (!pulled) { title.textContent = 'Tap the characters ✨'; title.style.opacity = 1; }
     }
   }, 200);
-  bindSceneInput(scene, $('.gl'), { onStart: start });
+  bindSceneInput(scene, $('.gl'), { onStart: start, onContinue: () => { hint.style.opacity = 0; } });
   window.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') start(); });
 
   root.addEventListener('click', e => {
     if (e.target.closest('[data-act=replay]')) {
       scene.resetSeq(); musicBox.stop(); shown = false; pulled = false;
       bar.style.opacity = 0; bar.style.pointerEvents = 'none';
-      hint.style.opacity = 1; title.style.opacity = 0;
+      hint.textContent = 'Tap the wax seal to open ✉'; hint.style.opacity = 1; title.style.opacity = 0;
     }
   });
   return { scene };

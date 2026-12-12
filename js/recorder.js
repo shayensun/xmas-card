@@ -1,7 +1,7 @@
-// Video export: records the opening animation, then pulls every charm (music, lights, snow, sparkle).
+// Video export: the whole opening plays by itself — envelope, card, lights, snow, music, and a few pop-ups reacting.
 import { CardScene, SEQ_END } from './scene3d.js';
 import { musicBox } from './music.js';
-import { charmHandler } from './viewer.js';
+import { charmHandler, tapHandler, autoFxHandler } from './viewer.js';
 
 export function recordingSupported() {
   return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
@@ -14,10 +14,10 @@ function pickMime() {
 export async function recordCard(card, { width, height, container, onProgress, signal }) {
   const canvas = document.createElement('canvas');
   container.innerHTML = ''; container.appendChild(canvas);
-  const scene = new CardScene(canvas, { mode: 'viewer', fixedSize: [width, height], pixelRatio: 1, maxDt: 0.25 });
+  const scene = new CardScene(canvas, { mode: 'viewer', fixedSize: [width, height], pixelRatio: 1, maxDt: 0.25, waitBeforeOpen: false });
   canvas.style.width = '100%'; canvas.style.height = '100%';
   await scene.setCard(card);
-  scene.onCharm = charmHandler();
+  scene.onCharm = charmHandler(); scene.onTap = tapHandler(); scene.onAutoFx = autoFxHandler();
 
   const tracks = [...canvas.captureStream(30).getVideoTracks()];
   const audio = musicBox.streamDestination();
@@ -29,8 +29,8 @@ export async function recordCard(card, { width, height, container, onProgress, s
   const stopped = new Promise(r => { rec.onstop = r; });
 
   const lead = 1.2, tail = 6.5, total = lead + SEQ_END + tail;
-  // charm pulls, in seconds after the envelope starts opening
-  const pulls = [[SEQ_END + 0.2, 0], [SEQ_END + 1.0, 1], [SEQ_END + 1.8, 2], [SEQ_END + 2.6, 3]];
+  // after the card opens, a few pop-ups react on their own
+  const pulls = [[SEQ_END + 0.6, 0], [SEQ_END + 1.6, 1], [SEQ_END + 2.6, 2], [SEQ_END + 3.6, 3]];
   await new Promise(r => setTimeout(r, 300));
   rec.start(250);
   // follow the scene's own clock so slow devices don't cut the animation short
@@ -40,7 +40,7 @@ export async function recordCard(card, { width, height, container, onProgress, s
     const iv = setInterval(() => {
       const el = scene.time - s0;
       if (!started && el >= lead) { started = true; scene.play(); }
-      if (started && next < pulls.length && scene.seqTime >= pulls[next][0]) { scene.autoPull(pulls[next][1]); next++; }
+      if (started && next < pulls.length && scene.seqTime >= pulls[next][0]) { scene.autoReact(pulls[next][1]); next++; }
       onProgress && onProgress(Math.min(1, el / total));
       if (signal && signal.aborted) cancelled = true;
       if (el >= total || cancelled) { clearInterval(iv); resolve(); }

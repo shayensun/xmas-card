@@ -4,10 +4,10 @@ import {
   TEXT_COLORS, ENV_COLORS, SEAL_COLORS, EMBLEMS,
 } from './data.js';
 import { STICKERS, stickerSVG, POP_FRIENDLY } from './stickers.js';
-import { loadStickers, ensureFonts, renderPage, getBackground, itemSize, inkFor, shapeOutline, shapePath } from './render2d.js';
+import { loadStickers, ensureFonts, renderPage, getBackground, itemSize, inkFor, shapeOutline, shapePath, renderSceneBg } from './render2d.js';
 import { CardScene } from './scene3d.js';
 import { musicBox } from './music.js';
-import { bindSceneInput, charmHandler, tapHandler, escapeHTML } from './viewer.js';
+import { bindSceneInput, charmHandler, tapHandler, autoFxHandler, escapeHTML } from './viewer.js';
 import { recordCard, recordingSupported } from './recorder.js';
 
 const DRAFT_KEY = 'holiday-card-draft-v2';
@@ -32,7 +32,7 @@ const STEPS = [
     tip: 'Level 5 — place pop-ups on the base. They spring up when the card opens! Higher up = further back.',
     need: c => c.pages.floor.some(i => i.k === 'st' && i.pop), needMsg: 'Add at least one pop-up' },
   { key: 'done', icon: '🎁', name: 'Send', view: '3d',
-    tip: 'You did it! Pull the charms under the card and tap the characters, then share the link or export a video.',
+    tip: 'You did it! Tap the seal, then tap the card to open it — just like your friend will. Then share the link or export a video.',
     need: () => true },
 ];
 function roleText(card, page, role) { const it = card.pages[page].find(i => i.k === 'tx' && i.role === role); return it ? it.tx : ''; }
@@ -78,7 +78,7 @@ export async function startEditor(app) {
   await ensureFonts(card);
 
   // ---------- 3D scenes ----------
-  const pv = new CardScene($('#vpv canvas'), { mode: 'preview', fx: { lights: true } });
+  const pv = new CardScene($('#vpv canvas'), { mode: 'preview', fx: { lights: true, snow: true, sparkle: true } });
   pv.onCharm = charmHandler(); pv.onTap = tapHandler();
   bindSceneInput(pv, $('#vpv'));
   await pv.setCard(card);
@@ -88,7 +88,12 @@ export async function startEditor(app) {
       vs = new CardScene($('#v3d canvas'), { mode: 'viewer', demoEnvelope: true });
       vs.onCharm = (id, on) => { charmHandler()(id, on); $('#vhint').classList.add('gone'); };
       vs.onTap = tapHandler();
-      bindSceneInput(vs, $('#v3d'), { onStart: () => { musicBox.ensure(); vs.play(); $('#vhint').classList.add('gone'); } });
+      vs.onAutoFx = () => { if (STEPS[step].key === 'done') autoFxHandler()(); const h = $('#vhint'); h.textContent = '✨ Tap the characters · pull a charm to switch it off/on'; h.classList.remove('gone'); };
+      vs.onHold = () => { const h = $('#vhint'); h.textContent = '💌 Tap the card to open it'; h.classList.remove('gone'); };
+      bindSceneInput(vs, $('#v3d'), {
+        onStart: () => { musicBox.ensure(); vs.play(); $('#vhint').classList.add('gone'); },
+        onContinue: () => $('#vhint').classList.add('gone'),
+      });
     }
     await vs.setCard(card);
     return vs;
@@ -147,7 +152,7 @@ export async function startEditor(app) {
       v.resetSeq();
       const hint = $('#vhint'); hint.classList.remove('gone');
       if (s.key === 'env') hint.textContent = '👆 Tap the wax seal to test it';
-      else { hint.textContent = '👇 Pull the charms · tap the characters!'; setTimeout(() => { if (step === i) v.play(); }, 500); }
+      else hint.textContent = '👆 Tap the wax seal to open the envelope';
     } else {
       if (vs) vs.pause();
       if (s.view === 'solo') pv.pause(); else pv.resume();
@@ -200,10 +205,11 @@ export async function startEditor(app) {
         <h4>Stickers <small>tap or drag onto the card</small></h4>${stickerGrid(DECOR)}`;
     } else if (s === 'pop') {
       P.innerHTML = `<h4>Pop-ups <small>tap or drag onto the base</small></h4>${stickerGrid(POP_FRIENDLY, true)}
-        <p class="note">Select a pop-up on the card to flip it, layer it, or lay it flat.</p>`;
+        <p class="tipbox">✨ <b>Tip:</b> in the finished card, tap the pop-ups for little surprises — the house, snowman, tree and snow globe light up!</p>
+        <p class="note">Select a pop-up on the card to flip it or lay it flat.</p>`;
     } else if (s === 'done') {
       P.innerHTML = `
-        <button class="btn green wide" data-act="replay">▶ Play it again</button>
+        <button class="btn green wide" data-act="replay">↺ Start over the preview</button>
         <h4>Share</h4>
         <button class="btn primary wide" data-act="link">🔗 Copy share link</button>
         <div class="linkbox hidden" id="linkbox"><input readonly id="linkInput"><a class="btn small" id="linkOpen" target="_blank" rel="noopener">Open</a></div>
@@ -237,7 +243,7 @@ export async function startEditor(app) {
     else if (d.tcolor) { roleItem(d.role === 'title' ? 'cover' : 'back', d.role).c = d.tcolor; if (d.role === 'msg') roleItem('back', 'sign').c = d.tcolor; changed(); mark(b); }
     else if (d.st) addSticker(d.st);
     else if (d.asp) { app.querySelectorAll('[data-asp]').forEach(x => x.classList.toggle('on', x === b)); }
-    else if (d.act === 'replay') { if (vs) { musicBox.stop(); vs.resetSeq(); $('#vhint').classList.remove('gone'); setTimeout(() => vs.play(), 300); } }
+    else if (d.act === 'replay') { if (vs) { musicBox.stop(); vs.resetSeq(); const h = $('#vhint'); h.textContent = '👆 Tap the wax seal to open the envelope'; h.classList.remove('gone'); } }
     else if (d.act === 'link') shareLink();
     else if (d.act === 'video') exportVideo(app.querySelector('[data-asp].on')?.dataset.asp || 'portrait');
   });
@@ -265,7 +271,16 @@ export async function startEditor(app) {
   const page = () => STEPS[step].page;
   const items = () => card.pages[page()] || [];
   const sel = () => items().find(i => i.id === selId) || null;
+  let bgKey = '';
+  function paintStageBg() {
+    const box = $('#v2d'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    const key = card.pal + w + 'x' + h; if (key === bgKey) return; bgKey = key;
+    const c = document.createElement('canvas'); c.width = Math.round(w / 2); c.height = Math.round(h / 2);
+    renderSceneBg(c.getContext('2d'), card);
+    box.style.backgroundImage = `url(${c.toDataURL('image/jpeg', 0.85)})`;
+  }
   function fitStage() {
+    paintStageBg();
     const box = $('#v2d'); if (!box.clientWidth) return;
     const W = box.clientWidth - 8, H = box.clientHeight - 34;
     const AR = (PAGE_W + 2 * M) / (PAGE_H + 2 * M); let w = W, h = w / AR; if (h > H) { h = H; w = h * AR; }
@@ -384,7 +399,7 @@ export async function startEditor(app) {
       h += `<button data-ib="flip" title="Flip">⇋</button><button data-ib="dup" title="Duplicate">⧉</button>`;
       if (page() === 'floor') h += `<button data-ib="pop" class="${it.pop ? 'on' : ''}" title="Stand up when the card opens">${it.pop ? '🏠 Pop-up' : '▭ Flat'}</button>`;
     } else h += `<span class="t">Edit the text in the panel ←</span>`;
-    h += `<button data-ib="up" title="Bring forward">⬆</button><button data-ib="down" title="Send backward">⬇</button>`;
+    if (page() !== 'floor') h += `<button data-ib="up" title="Bring forward">⬆</button><button data-ib="down" title="Send backward">⬇</button>`;
     if (it.k === 'st') h += `<button data-ib="del" title="Delete">🗑</button>`;
     bar.innerHTML = h; bar.classList.add('show'); positionItemBar();
   }
