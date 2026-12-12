@@ -141,12 +141,13 @@ export class MusicBox {
     const ctx = this.ensure(); if (!ctx) return;
     const t = ctx.currentTime + 0.01;
     if (kind === 'envelope') {
-      // only the wax seal: a crisp "crack" (ka-cha) as it snaps in two
-      const c = t + 0.22;
-      this.noise(c, 0.035, { type: 'highpass', f0: 2500, vol: 0.7, attack: 0.001 });
-      this.noise(c + 0.045, 0.05, { type: 'bandpass', f0: 3400, q: 1.2, vol: 0.55, attack: 0.001 });
-      this.noise(c + 0.1, 0.09, { type: 'highpass', f0: 1800, f1: 4200, vol: 0.45, attack: 0.002 });
-      this.thump(c, 260, 0.28, 0.05); this.thump(c + 0.1, 190, 0.18, 0.06);
+      // the wax seal snaps like a dry twig: sharp click, woody "tock", a few splinters
+      const c = t + 0.03;
+      this.noise(c, 0.012, { type: 'highpass', f0: 2200, vol: 0.9, attack: 0.0005 });
+      this.noise(c, 0.075, { type: 'bandpass', f0: 1450, f1: 1150, q: 9, vol: 1.6, attack: 0.0008 });
+      this.noise(c + 0.012, 0.055, { type: 'bandpass', f0: 2400, f1: 2000, q: 11, vol: 1.1, attack: 0.0008 });
+      [0.024, 0.038, 0.055, 0.07].forEach((d, i) => this.noise(c + d, 0.01, { type: 'highpass', f0: 3000 + i * 400, vol: 0.4 - i * 0.07, attack: 0.0005 }));
+      this.thump(c, 420, 0.18, 0.04);
       return;
     }
     if (kind === 'cardOpen') {

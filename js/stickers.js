@@ -56,10 +56,14 @@ const holly = (cx, cy, s = 1) =>
   `<path d="M${cx} ${cy} Q${cx + 20 * s} ${cy - 30 * s} ${cx + 50 * s} ${cy - 26 * s} Q${cx + 40 * s} ${cy - 14 * s} ${cx + 44 * s} ${cy - 2 * s} Q${cx + 24 * s} ${cy + 4 * s} ${cx} ${cy} Z" ${f(P.green)}/>` +
   [[-9, -4], [9, -4], [0, -14], [0, 5]].map(([dx, dy]) => `<circle cx="${cx + dx * s}" cy="${cy + dy * s}" r="${9 * s}" ${f(P.red, 4)}/>`).join('');
 
+const SNOW_ARM_L = `<path d="M70 150 L34 112" ${ln(6, P.brown2)}/><ellipse cx="30" cy="104" rx="15" ry="17" ${f(P.blue)}/>`;
+const SNOW_ARM_R = `<path d="M160 150 L196 112" ${ln(6, P.brown2)}/><ellipse cx="200" cy="104" rx="15" ry="17" ${f(P.blue)}/>`;
+const SANTA_ARM = `<path d="M152 150 Q186 130 190 98" ${ln(30)}/><path d="M152 150 Q186 130 190 98" ${ln(20, P.red)}/><ellipse cx="192" cy="92" rx="18" ry="20" ${f(P.red)}/>`;
+
 export const STICKERS = {
   santa: { name: 'Waving Santa', w: 230, h: 250, body:
     `<rect x="72" y="208" width="34" height="30" rx="12" ${f(P.brown2)}/><rect x="124" y="208" width="34" height="30" rx="12" ${f(P.brown2)}/>` +
-    `<path d="M152 150 Q186 130 190 98" ${ln(30)}/><path d="M152 150 Q186 130 190 98" ${ln(20, P.red)}/><ellipse cx="192" cy="92" rx="18" ry="20" ${f(P.red)}/>` +
+    SANTA_ARM +
     `<path d="M74 152 Q50 170 54 196" ${ln(30)}/><path d="M74 152 Q50 170 54 196" ${ln(20, P.red)}/><circle cx="55" cy="200" r="14" ${f(P.cream)}/>` +
     `<path d="M70 146 Q115 130 160 146 L172 206 Q115 218 58 206 Z" ${f(P.red)}/>` +
     blob(fluff(60, 170, 206, 11), P.cream) +
@@ -71,9 +75,7 @@ export const STICKERS = {
     `<path d="M76 84 Q76 36 126 30 Q160 28 168 66 L156 86 Z" ${f(P.red)}/><path d="M80 58 Q60 46 46 64" ${ln(28)}/><path d="M80 58 Q60 46 46 64" ${ln(18, P.red)}/><circle cx="40" cy="70" r="16" ${f(P.cream)}/>` +
     blob(fluff(72, 160, 84, 11), P.cream) },
 
-  snowman: { name: 'Cheery Snowman', w: 230, h: 250, body:
-    `<path d="M70 150 L34 112" ${ln(6, P.brown2)}/><path d="M160 150 L196 112" ${ln(6, P.brown2)}/>` +
-    `<ellipse cx="30" cy="104" rx="15" ry="17" ${f(P.blue)}/><ellipse cx="200" cy="104" rx="15" ry="17" ${f(P.blue)}/>` +
+  snowman: { name: 'Cheery Snowman', w: 230, h: 250, body: SNOW_ARM_L + SNOW_ARM_R +
     `<ellipse cx="115" cy="188" rx="64" ry="54" ${f(P.cream)}/>` +
     `<circle cx="115" cy="172" r="8" ${f(P.blue, 3.5)}/><circle cx="115" cy="198" r="8" ${f(P.blue, 3.5)}/>` +
     `<circle cx="115" cy="104" r="48" ${f(P.cream)}/>` +
@@ -317,6 +319,18 @@ export const STICKERS = {
 
 // Stickers that look great standing up in the pop-up scene
 export const POP_FRIENDLY = ['house', 'tree', 'snowman', 'globe', 'santa', 'reindeer', 'penguin', 'polarbear', 'gingerbread', 'sleigh', 'gifts', 'cat', 'lamp', 'candy', 'pinetrees', 'candles', 'lantern', 'poinsettia', 'fence', 'mailbox'];
+// Living pop-ups: moving parts and little scenes (coordinates in each sticker's own units)
+export const ANIMS = {
+  snowman: { parts: [{ svg: SNOW_ARM_L, pivot: [70, 150], amp: 0.45, speed: 5, phase: 0 }, { svg: SNOW_ARM_R, pivot: [160, 150], amp: -0.45, speed: 5, phase: 0 }] },
+  santa: { parts: [{ svg: SANTA_ARM, pivot: [150, 152], amp: 0.32, speed: 6.5, phase: 0, bias: 0.05 }] },
+  globe: { snowglobe: { c: [115, 106], r: 80 } },
+  tree: { lights: [[66, 196], [154, 194], [110, 176], [84, 150], [136, 152], [100, 110], [124, 106]], star: [110, 32] },
+  candles: { flames: [[52, 92], [115, 46], [172, 78]] },
+  lantern: { flames: [[85, 132]] },
+  cat: { sleep: [140, 36] },
+  reindeer: { run: 0 }, penguin: { run: 1.6 }, polarbear: { run: 3.2 }, sleigh: { run: 4.7 },
+};
+
 // How each sticker reacts when tapped in the finished card
 export const REACTIONS = {
   santa: 'wave', tree: 'glow', candles: 'glow', lantern: 'glow', fence: 'glow', pinetrees: 'snow', poinsettia: 'hearts', mailbox: 'confetti', house: 'glow', snowman: 'glow', globe: 'glow', lamp: 'wiggle', candy: 'wiggle', bell: 'ring', snowflake: 'snow', mittens: 'hearts',
@@ -347,10 +361,16 @@ const SPARKS = { // [x, y, size] in each sticker's own units; default = top-righ
 };
 const spark = (x, y, s) => `<path d="M${x} ${y - s} Q${x + s * 0.2} ${y - s * 0.2} ${x + s} ${y} Q${x + s * 0.2} ${y + s * 0.2} ${x} ${y + s} Q${x - s * 0.2} ${y + s * 0.2} ${x - s} ${y} Q${x - s * 0.2} ${y - s * 0.2} ${x} ${y - s} Z" fill="url(#foil)" stroke="#7a5418" stroke-width="1.6" stroke-linejoin="round"/>`;
 
-export function stickerSVG(id) {
+export function stickerSVG(id, layer) {
   const s = STICKERS[id];
-  let body = s.body;
+  let body = layer == null ? s.body : layer === 'base' ? baseBody(id) : layer;
   if (!NO_FOIL_FILL.includes(id)) body = body.split(`fill="${P.mustard}"`).join('fill="url(#foil)"');
-  const sp = (SPARKS[id] || [[s.w - 16, 22, 12], [18, s.h * 0.45, 8]]).map(([x, y, z]) => spark(x, y, z)).join('');
+  const sp = typeof layer === 'string' && layer !== 'base' ? '' : (SPARKS[id] || [[s.w - 16, 22, 12], [18, s.h * 0.45, 8]]).map(([x, y, z]) => spark(x, y, z)).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s.w} ${s.h}" width="${s.w * 4}" height="${s.h * 4}"><defs>${FOIL_DEF}</defs>${body}${sp}</svg>`;
+}
+// the sticker without its moving parts
+function baseBody(id) { let b = STICKERS[id].body; for (const p of (ANIMS[id]?.parts || [])) b = b.split(p.svg).join(''); return b; }
+// white where the art is gold foil, black everywhere else (drives the metal shader)
+export function foilMaskSVG(svg) {
+  return svg.replace(/(fill|stroke|stop-color)="#[0-9a-fA-F]{3,8}"/g, '$1="#000"').split('url(#foil)').join('#fff');
 }

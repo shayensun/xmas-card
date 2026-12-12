@@ -1,6 +1,6 @@
 // 2D 绘制：页面背景、贴纸、文字、信封、封蜡纹理
 // 编辑器画布和 3D 贴图共用同一套绘制函数，保证所见即所得
-import { STICKERS, stickerSVG } from './stickers.js';
+import { STICKERS, stickerSVG, foilMaskSVG, ANIMS } from './stickers.js';
 import { PALETTES, FONTS, PAGE_W, PAGE_H, ENV_COLORS, SEAL_COLORS } from './data.js';
 
 const W = PAGE_W, H = PAGE_H;
@@ -52,37 +52,53 @@ function paperGrain(ctx, w, h, r, amount = 2200) {
 // ---------- 贴纸图像（带白色描边，像模切贴纸） ----------
 const stickerCache = {};
 export const BORDER = 0.045; // 白边宽度（相对内容宽度）
+const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const svgSrc = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+// One printable layer of a sticker: die-cut art (white border), paper back, and a gold-foil mask
+async function buildLayer(id, svg, withBorder = true) {
+  const st = STICKERS[id];
+  const [img, mimg] = await Promise.all([loadImg(svgSrc(svg)), loadImg(svgSrc(foilMaskSVG(svg)))]);
+  if (!img) return null;
+  const cw = 520, k = cw / st.w, ch = st.h * k, b = Math.round(cw * BORDER);
+  const sil = makeCanvas(cw, ch); const sc = sil.getContext('2d');
+  sc.drawImage(img, 0, 0, cw, ch);
+  { // binary silhouette: soft glows don't get a white border
+    const d0 = sc.getImageData(0, 0, cw, ch), d = d0.data;
+    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] >= 150 ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
+    sc.putImageData(d0, 0, 0);
+  }
+  const white = makeCanvas(cw + 2 * b, ch + 2 * b); const wc = white.getContext('2d');
+  if (withBorder) for (const rad of [b, b * 0.66, b * 0.33]) for (let a = 0; a < 360; a += 12) wc.drawImage(sil, b + Math.cos(a * Math.PI / 180) * rad, b + Math.sin(a * Math.PI / 180) * rad);
+  else wc.drawImage(sil, b, b);
+  const cut = makeCanvas(white.width, white.height); const cc = cut.getContext('2d');
+  cc.drawImage(white, 0, 0); cc.drawImage(img, b, b, cw, ch);
+  { // soft paper grain on top of the art
+    const gr = rng(id.length * 97 + cw); cc.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 2600; i++) { cc.fillStyle = gr() < 0.5 ? 'rgba(90,58,44,0.07)' : 'rgba(255,255,255,0.10)'; const s = 1 + gr() * 2.2; cc.fillRect(gr() * cut.width, gr() * cut.height, s, s); }
+    cc.globalCompositeOperation = 'source-over';
+  }
+  const back = makeCanvas(white.width, white.height); const bc = back.getContext('2d');
+  bc.drawImage(white, 0, 0); bc.globalCompositeOperation = 'source-in'; bc.fillStyle = '#f3ece0'; bc.fillRect(0, 0, back.width, back.height);
+  // foil mask → alpha (white = foil)
+  const mask = makeCanvas(white.width, white.height);
+  if (mimg) {
+    const mc = mask.getContext('2d'); mc.drawImage(mimg, b, b, cw, ch);
+    const d0 = mc.getImageData(0, 0, mask.width, mask.height), d = d0.data;
+    for (let i = 0; i < d.length; i += 4) { const a = d[i] > 128 && d[i + 3] > 128 ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
+    mc.putImageData(d0, 0, 0);
+  }
+  return { img, cut, back, mask, cw, ch, b, ratio: st.h / st.w };
+}
 export function loadStickers() {
-  return Promise.all(Object.keys(STICKERS).map(id => new Promise(res => {
-    const st = STICKERS[id]; const img = new Image();
-    img.onload = () => {
-      const cw = 520, k = cw / st.w, ch = st.h * k, b = Math.round(cw * BORDER);
-      const sil = makeCanvas(cw, ch); const sc = sil.getContext('2d');
-      sc.drawImage(img, 0, 0, cw, ch);
-      { // binary silhouette: soft glows don't get a white border
-        const id = sc.getImageData(0, 0, cw, ch), d = id.data;
-        for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] >= 150 ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a; }
-        sc.putImageData(id, 0, 0);
-      }
-      const white = makeCanvas(cw + 2 * b, ch + 2 * b); const wc = white.getContext('2d');
-      for (const rad of [b, b * 0.66, b * 0.33]) for (let a = 0; a < 360; a += 12) {
-        wc.drawImage(sil, b + Math.cos(a * Math.PI / 180) * rad, b + Math.sin(a * Math.PI / 180) * rad);
-      }
-      const cut = makeCanvas(white.width, white.height); const cc = cut.getContext('2d');
-      cc.drawImage(white, 0, 0); cc.drawImage(img, b, b, cw, ch);
-      { // soft paper grain on top of the art
-        const gr = rng(id.length * 97 + cw); cc.globalCompositeOperation = 'source-atop';
-        for (let i = 0; i < 2600; i++) { cc.fillStyle = gr() < 0.5 ? 'rgba(90,58,44,0.07)' : 'rgba(255,255,255,0.10)'; const s = 1 + gr() * 2.2; cc.fillRect(gr() * cut.width, gr() * cut.height, s, s); }
-        cc.globalCompositeOperation = 'source-over';
-      }
-      // 立体卡片背面：纸张背面的米白色
-      const back = makeCanvas(white.width, white.height); const bc = back.getContext('2d');
-      bc.drawImage(white, 0, 0); bc.globalCompositeOperation = 'source-in'; bc.fillStyle = '#f3ece0'; bc.fillRect(0, 0, back.width, back.height);
-      stickerCache[id] = { img, cut, back, cw, ch, b, ratio: st.h / st.w };
-      res();
-    };
-    img.onerror = () => res();
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(stickerSVG(id));
+  if (loadStickers.p) return loadStickers.p;
+  return (loadStickers.p = Promise.all(Object.keys(STICKERS).map(async id => {
+    const full = await buildLayer(id, stickerSVG(id)); if (!full) return;
+    const an = ANIMS[id];
+    if (an && an.parts) {
+      full.base = await buildLayer(id, stickerSVG(id, 'base'));
+      full.parts = await Promise.all(an.parts.map(async p => Object.assign(await buildLayer(id, stickerSVG(id, p.svg)), { cfg: p })));
+    }
+    stickerCache[id] = full;
   })));
 }
 export function getSticker(id) { return stickerCache[id]; }
@@ -358,6 +374,7 @@ export function itemSize(it, w = W, h = H) {
 
 export function drawItem(ctx, it, opts = {}) {
   const w = opts.w || W, h = opts.h || H;
+  if (opts.mask && it.k !== 'st') return;
   const { w: iw, h: ih } = itemSize(it, w, h);
   ctx.save();
   ctx.translate(it.x * w, it.y * h);
@@ -371,8 +388,11 @@ export function drawItem(ctx, it, opts = {}) {
         // 在底座页面上：画一个落地阴影
         ctx.fillStyle = 'rgba(70,90,120,0.22)'; ctx.beginPath(); ctx.ellipse(0, ih / 2, iw * 0.45, iw * 0.07, 0, 0, 7); ctx.fill();
       }
-      ctx.shadowColor = 'rgba(70,40,30,0.25)'; ctx.shadowBlur = iw * 0.05; ctx.shadowOffsetY = iw * 0.02;
-      ctx.drawImage(sc.cut, -dw / 2, -dh / 2, dw, dh);
+      if (opts.mask) { ctx.drawImage(sc.mask, -dw / 2, -dh / 2, dw, dh); }
+      else {
+        ctx.shadowColor = 'rgba(70,40,30,0.25)'; ctx.shadowBlur = iw * 0.05; ctx.shadowOffsetY = iw * 0.02;
+        ctx.drawImage(sc.cut, -dw / 2, -dh / 2, dw, dh);
+      }
     }
   } else {
     const fs = it.s * h; const lines = String(it.tx || '').split('\n');
@@ -394,12 +414,12 @@ export function renderPage(ctx, card, page, opts = {}) {
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   shapePath(ctx, card.shape || 'rect', page !== 'back', w, h); ctx.clip();
-  ctx.drawImage(getBackground(card.tpl, card.pal, page), 0, 0, w, h);
+  if (!opts.mask) ctx.drawImage(getBackground(card.tpl, card.pal, page), 0, 0, w, h);
   for (const it of card.pages[page]) {
     if (page === 'floor' && it.pop && it.k === 'st') {
       if (opts.forTexture) continue; // pop-ups stand up in 3D instead of being printed
       drawItem(ctx, it, { w, h, popPreview: true });
-    } else drawItem(ctx, it, { w, h });
+    } else drawItem(ctx, it, { w, h, mask: opts.mask });
   }
   ctx.restore();
 }
@@ -424,6 +444,41 @@ export function foil(ctx, x0, y0, x1, y1) {
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
   [[0, '#a8752a'], [0.18, '#f6dd8a'], [0.32, '#c8963a'], [0.5, '#fff1bf'], [0.62, '#d4a548'], [0.8, '#9a6a22'], [1, '#eccb6c']].forEach(([o, c]) => g.addColorStop(o, c));
   return g;
+}
+// The stamp, centred at the origin. mask=true draws the gold-foil areas white on black.
+function drawStamp(ctx, col, mask, cutHoles) {
+  const sw = STAMP.w, sh = STAMP.h;
+  ctx.save();
+  ctx.fillStyle = mask ? '#000' : '#fffaf0';
+  if (!mask && !cutHoles) { ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3; }
+  ctx.beginPath(); ctx.rect(-sw / 2, -sh / 2, sw, sh); ctx.fill(); ctx.shadowColor = 'transparent';
+  if (cutHoles) ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = mask ? '#000' : col; // perforations
+  for (let i = 0; i <= 8; i++) { const x = -sw / 2 + i * sw / 8; ctx.beginPath(); ctx.arc(x, -sh / 2, 7, 0, 7); ctx.arc(x, sh / 2, 7, 0, 7); ctx.fill(); }
+  for (let i = 0; i <= 9; i++) { const y = -sh / 2 + i * sh / 9; ctx.beginPath(); ctx.arc(-sw / 2, y, 7, 0, 7); ctx.arc(sw / 2, y, 7, 0, 7); ctx.fill(); }
+  ctx.globalCompositeOperation = 'source-over';
+  const ix = -sw / 2 + 14, iy = -sh / 2 + 14, iw = sw - 28, ih = sh - 28;
+  ctx.fillStyle = mask ? '#000' : '#9c3c37'; ctx.fillRect(ix, iy, iw, ih);
+  const fg = mask ? '#fff' : foil(ctx, ix, iy, ix + iw, iy + ih);
+  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(ix + 6, iy + 6, iw - 12, ih - 12);
+  ctx.lineWidth = 1.5; ctx.strokeRect(ix + 12, iy + 12, iw - 24, ih - 24);
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(30, -16); ctx.lineTo(16, -16); ctx.lineTo(40, 20); ctx.lineTo(20, 20); ctx.lineTo(48, 52);
+  ctx.lineTo(-48, 52); ctx.lineTo(-20, 20); ctx.lineTo(-40, 20); ctx.lineTo(-16, -16); ctx.lineTo(-30, -16); ctx.closePath(); ctx.fill();
+  ctx.fillRect(-8, 52, 16, 12);
+  starPath2D(ctx, 0, -66, 13, 5.5); ctx.fill();
+  ctx.fillStyle = mask ? '#000' : '#9c3c37'; for (const [x, y] of [[-12, 4], [14, -4], [-20, 38], [18, 34], [0, 22]]) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
+  ctx.fillStyle = fg; ctx.font = `600 22px ${fontCSS('round')}`; ctx.textAlign = 'center'; ctx.fillText('2026', 0, 82);
+  if (!mask) foilSpeckle(ctx, ix, iy, iw, ih);
+  ctx.restore();
+}
+// Stamp textures for the 3D envelope (colour + foil mask), 2× resolution
+export function renderStampTex(colorCanvas, maskCanvas, card) {
+  const col = ENV_COLORS[card.env.color].c;
+  for (const [cv, m] of [[colorCanvas, false], [maskCanvas, true]]) {
+    const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
+    c.save(); c.translate(cv.width / 2, cv.height / 2); c.scale(2, 2); drawStamp(c, col, m, true); c.restore();
+  }
 }
 function foilSpeckle(ctx, x, y, w, h) {
   const r = rng(77); ctx.save(); ctx.globalCompositeOperation = 'source-atop';
@@ -466,28 +521,8 @@ export function renderEnvFront(ctx, card) {
   }
   if (card.env.from) { ctx.font = `66px ${fontCSS('hand')}`; ctx.textAlign = 'right'; ctx.fillText('From: ' + card.env.from, w * 0.84, h * 0.91); }
   // Stamp with gold-foil detailing
-  const sx = w * STAMP.x, sy = h * STAMP.y, sw = STAMP.w, sh = STAMP.h;
-  ctx.save(); ctx.translate(sx, sy); ctx.rotate(STAMP.rot);
-  ctx.fillStyle = '#fffaf0'; ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-  ctx.beginPath(); ctx.rect(-sw / 2, -sh / 2, sw, sh); ctx.fill(); ctx.shadowColor = 'transparent';
-  ctx.fillStyle = col; // perforations
-  for (let i = 0; i <= 8; i++) { const x = -sw / 2 + i * sw / 8; ctx.beginPath(); ctx.arc(x, -sh / 2, 7, 0, 7); ctx.arc(x, sh / 2, 7, 0, 7); ctx.fill(); }
-  for (let i = 0; i <= 9; i++) { const y = -sh / 2 + i * sh / 9; ctx.beginPath(); ctx.arc(-sw / 2, y, 7, 0, 7); ctx.arc(sw / 2, y, 7, 0, 7); ctx.fill(); }
-  const ix = -sw / 2 + 14, iy = -sh / 2 + 14, iw = sw - 28, ih = sh - 28;
-  ctx.fillStyle = '#9c3c37'; ctx.fillRect(ix, iy, iw, ih);
-  const fg = foil(ctx, ix, iy, ix + iw, iy + ih);
-  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(ix + 6, iy + 6, iw - 12, ih - 12);
-  ctx.lineWidth = 1.5; ctx.strokeRect(ix + 12, iy + 12, iw - 24, ih - 24);
-  // foil tree
-  ctx.fillStyle = fg;
-  ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(30, -16); ctx.lineTo(16, -16); ctx.lineTo(40, 20); ctx.lineTo(20, 20); ctx.lineTo(48, 52);
-  ctx.lineTo(-48, 52); ctx.lineTo(-20, 20); ctx.lineTo(-40, 20); ctx.lineTo(-16, -16); ctx.lineTo(-30, -16); ctx.closePath(); ctx.fill();
-  ctx.fillRect(-8, 52, 16, 12);
-  starPath2D(ctx, 0, -66, 13, 5.5); ctx.fill();
-  ctx.fillStyle = '#9c3c37'; for (const [x, y] of [[-12, 4], [14, -4], [-20, 38], [18, 34], [0, 22]]) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
-  ctx.fillStyle = fg; ctx.font = `600 22px ${fontCSS('round')}`; ctx.textAlign = 'center'; ctx.fillText('2026', 0, 82);
-  foilSpeckle(ctx, ix, iy, iw, ih);
-  ctx.restore();
+  const sx = w * STAMP.x, sy = h * STAMP.y;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(STAMP.rot); drawStamp(ctx, col, false, false); ctx.restore();
   // 邮戳
   ctx.save(); ctx.translate(sx - 150, sy - 20); ctx.rotate(-0.25);
   ctx.strokeStyle = 'rgba(80,60,90,0.4)'; ctx.lineWidth = 5;
