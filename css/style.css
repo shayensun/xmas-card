@@ -251,3 +251,6 @@ button { cursor: pointer; }
 @keyframes charmBoing { 0% { transform: translateY(10px); } 30% { transform: translateY(-6px) rotate(6deg); } 60% { transform: translateY(2px) rotate(-4deg); } 100% { transform: none; } }
 .viewer .charms { left: max(14px, env(safe-area-inset-left)); }
 @media (max-width: 820px) { .charm { width: 44px; } .charm img { width: 40px; height: 40px; } .charms { gap: 6px; left: 8px; } }
+
+.btn.kofi { margin-top: 10px; background: #fff3dc; border-color: #d9a85c; color: #7a4a22; font-weight: 600; box-shadow: 0 3px 0 #d9a85c; }
+.btn.kofi:hover { background: #ffe9c2; }

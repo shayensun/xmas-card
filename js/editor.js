@@ -218,7 +218,8 @@ export async function startEditor(app) {
         <h4>Video</h4>
         <div class="chips" id="aspects"><button class="chip on" data-asp="portrait">9:16</button><button class="chip" data-asp="landscape">16:9</button></div>
         <button class="btn wide" data-act="video">${icon('video', 'btn-ico')} Export video</button>
-        <p class="note">The video opens the envelope and the card, then plays the Jingle Bells chorus once with lights, snow and sparkle.</p>`;
+        <p class="note">The video opens the envelope and the card, then plays the Jingle Bells chorus once with lights, snow and sparkle.</p>
+        <a class="btn kofi wide" href="https://ko-fi.com/shayenwishyouamagicday" target="_blank" rel="noopener">☕ Buy me a coffee</a>`;
     }
     P.querySelectorAll('.st').forEach(b => b.addEventListener('dragstart', e => { e.dataTransfer.setData('text/sticker', b.dataset.st); e.dataTransfer.effectAllowed = 'copy'; }));
   }
